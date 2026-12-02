@@ -1,0 +1,45 @@
+import { Router } from 'express';
+import { Product, Sale, DailySale } from '../models/index.js';
+import { auth } from '../middleware/auth.js';
+import { wrap, money, safeId } from '../services/utils.js';
+const router = Router();
+router.use(auth);
+router.get('/', wrap(async (req, res) => {
+  const query = { owner: req.userId };
+  if (req.query.q) query.$or = [{ name: { $regex: String(req.query.q).slice(0, 60).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' } }, { sku: { $regex: String(req.query.q).slice(0, 60).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' } }];
+  res.json(await Product.find(query).sort({ createdAt: -1 }).lean());
+}));
+router.post('/', wrap(async (req, res) => {
+  const { name, sku, category, price, stock, minStock = 10 } = req.body || {};
+  if (typeof name !== 'string' || name.trim().length < 2 || typeof sku !== 'string' || !sku.trim() ||
+      !money(price) || !Number.isSafeInteger(Number(stock)) || Number(stock) < 0 || !Number.isSafeInteger(Number(minStock)) || Number(minStock) < 0) {
+    return res.status(400).json({ message: 'Data produk tidak valid. Periksa nama, SKU, harga dan stok.' });
+  }
+  const item = await Product.create({ owner: req.userId, name: name.trim(), sku: sku.trim().toUpperCase(), category: String(category || 'Lainnya'), price: Number(price), stock: Number(stock), minStock: Number(minStock) });
+  res.status(201).json(item);
+}));
+router.patch('/:id', wrap(async (req, res) => {
+  if (!safeId(req.params.id)) return res.status(400).json({ message: 'ID produk tidak valid.' });
+  const allowed = {};
+  for (const key of ['name', 'sku', 'category', 'price', 'stock', 'minStock']) if (Object.hasOwn(req.body || {}, key)) allowed[key] = req.body[key];
+  if (!Object.keys(allowed).length) return res.status(400).json({ message: 'Tidak ada data untuk diperbarui.' });
+  if (allowed.name !== undefined && (typeof allowed.name !== 'string' || allowed.name.trim().length < 2)) return res.status(400).json({ message: 'Nama minimal 2 karakter.' });
+  if (allowed.sku !== undefined && (typeof allowed.sku !== 'string' || !allowed.sku.trim())) return res.status(400).json({ message: 'SKU tidak valid.' });
+  for (const key of ['stock','minStock']) if (allowed[key] !== undefined && (!Number.isSafeInteger(Number(allowed[key])) || Number(allowed[key]) < 0)) return res.status(400).json({ message: `${key} harus bilangan bulat nonnegatif.` });
+  if (allowed.price !== undefined && !money(allowed.price)) return res.status(400).json({ message: 'Harga tidak valid.' });
+  for (const key of ['stock','minStock','price']) if (allowed[key] !== undefined) allowed[key] = Number(allowed[key]);
+  if (allowed.sku !== undefined) allowed.sku = allowed.sku.trim().toUpperCase();
+  if (allowed.name !== undefined) allowed.name = allowed.name.trim();
+  const item = await Product.findOneAndUpdate({ _id: req.params.id, owner: req.userId }, { $set: allowed }, { new: true, runValidators: true });
+  if (!item) return res.status(404).json({ message: 'Produk tidak ditemukan.' });
+  res.json(item);
+}));
+router.delete('/:id', wrap(async (req, res) => {
+  if (!safeId(req.params.id)) return res.status(400).json({ message: 'ID produk tidak valid.' });
+  const filter = { product: req.params.id, owner: req.userId };
+  if ((await Sale.exists(filter)) || (await DailySale.exists(filter))) return res.status(409).json({ message: 'Produk dengan riwayat penjualan tidak boleh dihapus.' });
+  const item = await Product.findOneAndDelete({ _id: req.params.id, owner: req.userId });
+  if (!item) return res.status(404).json({ message: 'Produk tidak ditemukan.' });
+  res.json({ message: 'Produk dihapus.' });
+}));
+export default router;

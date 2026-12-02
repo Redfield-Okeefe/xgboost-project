@@ -1,2 +1,193 @@
-# xgboost-project
-Just assignment
+# ARUNIKA — Sistem Informasi Penjualan UMKM + XGBoost
+
+**Prototype akademik berbasis React + Express.js + MongoDB + Python XGBoost Regressor.**
+
+> **Penting mengenai fondasi P.I.R.E.:** Arsitektur dan pemilihan teknologi mengikuti referensi publik [P.I.R.E. — Perishable Inventory Risk Engine](https://github.com/ReshDeen/perishable-inventory-risk-engine). Namun, arsip ini berisi **kode baru yang ditulis secara orisinal**, bukan ZIP/fork kode milik penulis P.I.R.E. Repository rujukan yang dapat diperiksa tidak menampilkan berkas lisensi pada halaman utama. Kami tidak menyatakan kepemilikan ataupun hak untuk mendistribusikan kode milik pemilik P.I.R.E. Baca `docs/SUMBER_DAN_LISENSI.md`.
+
+## Fitur yang sudah diimplementasikan
+
+| Modul | Fungsi |
+|---|---|
+| Login & daftar | Registrasi, login, JWT, hash password bcrypt |
+| Dashboard | KPI 30 hari, tren pendapatan, produk terlaris, transaksi terbaru |
+| Produk & stok | Tambah, ubah, hapus produk tanpa riwayat, SKU, harga, stok minimum, pencarian |
+| Transaksi | Catat penjualan satu produk per transaksi, validasi stok, stok otomatis berkurang |
+| Riwayat & laporan | Tabel riwayat, filter tanggal, ekspor CSV transaksi dan data historis harian |
+| Data simulasi | Tombol muat data sintetis 2023–2026, 6 jenis produk, ribuan observasi harian |
+| Prediksi XGBoost | Python `XGBRegressor` dengan fitur waktu, lag, rolling average, horizon 7/14/30 hari |
+| Evaluasi model | Train/test berdasarkan urutan waktu, MAPE untuk target non-nol, MAE seluruh test |
+| Settings | Informasi akun, teknologi, dan status koneksi API |
+
+## Persyaratan Windows 11
+
+- **Node.js 20.19+ atau Node.js 22 LTS** beserta npm.
+- **Python 3.12** direkomendasikan (Python 3.13 juga dapat digunakan apabila dependensi kompatibel).
+- **MongoDB**: instalasi lokal atau Docker Desktop (lihat opsi di bawah).
+- VS Code, terminal PowerShell, dan koneksi internet **untuk pertama kali memasang dependensi**.
+
+> Instalasi Python XGBoost di Windows mungkin memerlukan Microsoft Visual C++ Redistributable. Lihat dokumentasi XGBoost resmi: https://xgboost.readthedocs.io/en/stable/install.html
+
+## Instalasi langkah demi langkah (PowerShell)
+
+### 1. Ekstrak arsip
+
+Ekstrak `UMKM-Sales-XGBoost.zip` ke folder kerja, misalnya `D:\Project\UMKM-Sales-XGBoost`. Kemudian buka folder tersebut melalui **VS Code → File → Open Folder**.
+
+### 2. Jalankan MongoDB
+
+**Opsi A — MongoDB Community Server lokal:** pastikan service MongoDB berjalan dengan alamat default `mongodb://127.0.0.1:27017`.
+
+**Opsi B — Docker Desktop:** jalankan di terminal folder project:
+
+```powershell
+docker compose up -d
+```
+
+Hanya gunakan satu opsi, bukan keduanya bersamaan. Docker Compose menggunakan port lokal `27017` dan volume penyimpanan untuk database.
+
+### 3. Siapkan Python untuk XGBoost
+
+```powershell
+cd backend
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r ml\requirements.txt
+python -c "import xgboost; print('XGBoost:', xgboost.__version__)"
+```
+
+Apabila PowerShell menolak aktivasi skrip, Anda dapat menjalankan `backend\.venv\Scripts\python.exe` secara langsung tanpa aktivasi.
+
+### 4. Instal dan atur backend Express.js
+
+Masih dalam folder `backend`:
+
+```powershell
+npm install
+Copy-Item .env.example .env
+```
+
+Buka file `backend/.env`, **ganti `JWT_SECRET`** menjadi teks acak rahasia minimal 32 karakter. Pastikan variabel `PYTHON_BIN` menunjuk ke virtual environment Python yang benar. Pada Windows, Anda dapat mengisinya sebagai:
+
+```env
+PYTHON_BIN=.venv/Scripts/python.exe
+```
+
+**Catatan:** `PYTHON_BIN` diproses oleh backend relatif terhadap folder `backend`; jalankan backend dari folder itu, seperti pada petunjuk ini.
+
+Jalankan:
+
+```powershell
+npm run dev
+```
+
+Jika berhasil, API berjalan di **http://localhost:5000**. Cek **http://localhost:5000/api/health** untuk memastikan `database: connected`.
+
+### 5. Jalankan frontend React
+
+Buka **terminal VS Code kedua**, lalu:
+
+```powershell
+cd frontend
+npm install
+Copy-Item .env.example .env
+npm run dev
+```
+
+Buka **http://localhost:5173** di browser.
+
+### 6. Masuk dan uji data demo
+
+1. Klik **Daftar sekarang** dan buat akun baru. Tidak ada password demo bawaan.
+2. Di Dashboard, klik **Muat Data Demo**. Tombol hanya aktif ketika `DEMO_MODE=true` pada backend/.env dan belum ada produk.
+3. Lihat grafik dan produk; buka **Transaksi** untuk mencatat penjualan baru.
+4. Buka **Prediksi XGBoost**, pilih produk serta horizon **7 hari**, lalu klik **Latih & Prediksi**.
+5. Periksa nilai MAPE, MAE, jumlah data uji, dan grafik hasil.
+6. Buka **Laporan** untuk ekspor CSV transaksi maupun penjualan harian.
+
+**Penting:** dataset simulasi digunakan khusus demonstrasi dan tidak boleh diklaim berasal dari UMKM riil. Untuk penggunaan dengan data riil, mekanisme import, validasi, dan governance perlu ditambahkan.
+
+## Struktur folder
+
+```text
+UMKM-Sales-XGBoost/
+├── backend/
+│   ├── src/
+│   │   ├── index.js                # Express app
+│   │   ├── models/index.js         # User, Product, Sale, DailySale, ForecastRun
+│   │   ├── middleware/auth.js      # JWT auth
+│   │   ├── routes/                # Auth, produk, transaksi, analitik, prediksi, demo
+│   │   └── services/python.js      # Node.js spawn -> Python
+│   ├── ml/
+│   │   ├── forecast.py             # REAL XGBRegressor, MAE, MAPE
+│   │   └── requirements.txt
+│   ├── .env.example
+│   └── package.json
+├── frontend/
+│   ├── src/
+│   │   ├── pages/                 # Halaman React
+│   │   ├── components/            # Layout dan komponen
+│   │   ├── context/               # Autentikasi
+│   │   └── lib/api.js             # Axios
+│   ├── .env.example
+│   └── package.json
+├── docs/
+│   ├── ARSITEKTUR_DAN_API.md
+│   ├── PEMETAAN_BAB_III.md
+│   └── SUMBER_DAN_LISENSI.md
+├── tests/test_forecast.py
+└── docker-compose.yml
+```
+
+## Model XGBoost dan evaluasi
+
+- **Target**: unit terjual per produk per hari, bukan nominal rupiah.
+- **Feature engineering**: `dayofweek`, `month`, `dayofyear`, `is_weekend`, `lag1`, `lag7`, `lag14`, `rolling7`, `rolling14`.
+- **Pemisahan data**: kronologis 80% train dan 20% test pada baris berfitur.
+- **Backtest**: one-step-ahead; fitur untuk setiap sampel test memakai data aktual periode sebelumnya, bukan prediksi multi-step.
+- **MAPE**: hanya pada pengamatan dengan actual > 0; jumlah pengamatan nol dilaporkan.
+- **MAE**: mencakup seluruh pengamatan test, termasuk actual = 0.
+- **Prediksi masa depan**: setelah evaluasi, model dilatih ulang dengan seluruh data; fitur lag berikutnya dihitung secara rekursif dari hasil prediksi sebelumnya.
+- **Missing dates**: pada prototype, tanggal yang hilang diasumsikan memiliki 0 unit penjualan. Untuk data usaha nyata ini harus dikaji karena tanggal kosong bisa juga menandakan toko tutup atau catatan hilang.
+- **Model**: dilatih ulang ketika pengguna meminta prediksi (tidak memakai nilai simulasi tetap); hasil tiap eksekusi disimpan dalam koleksi `ForecastRun`.
+
+## Pengujian yang dapat dilakukan mandiri
+
+Di folder utama project:
+
+```powershell
+cd backend
+.\.venv\Scripts\python.exe -m pip install pytest
+cd ..
+.\backend\.venv\Scripts\python.exe -m pytest tests\test_forecast.py -v
+```
+
+Untuk memeriksa sintaks backend JavaScript:
+
+```powershell
+cd backend
+npm run check
+```
+
+Untuk memverifikasi build frontend (setelah `npm install`):
+
+```powershell
+cd frontend
+npm run build
+```
+
+Lihat `docs/TESTING_CHECKLIST.md` untuk daftar pengujian integrasi yang harus dilakukan di Windows.
+
+## Batasan prototype dan keamanan
+
+1. **Belum dilakukan uji end-to-end dengan MongoDB dan browser pada mesin pengembang saat paket dibuat**; pengujian Python XGBoost dan pemeriksaan sintaks JavaScript backend telah dilakukan. Setelah menginstal dependensi, jalankan checklist pengujian pada perangkat Anda.
+2. Transaksi dibatasi ke **satu produk per invoice** agar proses belajar lebih sederhana.
+3. Pembaruan stok dan penyimpanan transaksi memakai strategi kompensasi dasar, **belum menggunakan transaksi ACID lintas dokumen MongoDB**. Aplikasi riset/prototype, bukan software kasir siap produksi.
+4. JWT disimpan di localStorage untuk kesederhanaan pengembangan. Sistem produksi sebaiknya memakai strategi sesi yang lebih ketat, perlindungan XSS, audit, backup, dan izin berbasis peran.
+5. Mode seed demo (`DEMO_MODE=true`) **hanya untuk lingkungan development**. Ubah menjadi `false` jika dipublikasikan.
+6. Tidak ada integrasi pembayaran, pajak, pengadaan stok otomatis, atau multi-cabang.
+7. Lisensi MIT dalam folder ini **hanya untuk kode orisinal di arsip ini**; tidak berlaku bagi repository P.I.R.E. maupun dependensi pihak ketiga.
+
+## Perubahan selama development dan BAB III
+
+Setelah hasil implementasi diverifikasi, sinkronkan khususnya bagian **3.3 (Prototype), 3.4 (Arsitektur dan database), 3.5 (XGBoost), dan 3.6 (MAPE serta black-box)**. Jangan menuliskan hasil MAPE pada proposal sebagai hasil nyata sebelum pengujian di lingkungan pengguna dilakukan.

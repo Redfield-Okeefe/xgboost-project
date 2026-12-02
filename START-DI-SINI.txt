@@ -1,0 +1,23 @@
+PROYEK ARUNIKA — SISTEM PENJUALAN UMKM + PREDIKSI XGBOOST
+=========================================================
+
+1. Buka README.md (panduan bahasa Indonesia, langkah demi langkah).
+2. Jalankan MongoDB lokal atau "docker compose up -d".
+3. Buka terminal di backend, install Python virtual environment dan pip requirements.
+4. Install backend: npm install
+5. Salin backend/.env.example menjadi backend/.env dan ganti JWT_SECRET.
+6. Set PYTHON_BIN=.venv/Scripts/python.exe dalam backend/.env.
+7. Jalankan backend: npm run dev
+8. Buka terminal baru, masuk ke frontend: npm install
+9. Salin frontend/.env.example menjadi frontend/.env.
+10. Jalankan frontend: npm run dev
+11. Akses http://localhost:5173, daftar, lalu klik "Muat Data Demo".
+12. Buka halaman Prediksi XGBoost dan tekan "Latih & Prediksi".
+
+PENTING:
+- Ini implementasi baru (orisinal) dengan arsitektur terinspirasi P.I.R.E.,
+  bukan salinan repository asli karena lisensinya belum dikonfirmasi.
+- Model prediksi Python sungguhan (XGBRegressor), bukan angka palsu.
+- Pengujian end-to-end frontend+MongoDB harus dilakukan di PC Anda.
+- BAB III tidak otomatis diperbarui oleh source code ini; dokumen proposal
+  perlu direvisi sesuai implementasi yang benar-benar telah diuji.

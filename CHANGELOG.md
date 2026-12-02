@@ -1,0 +1,19 @@
+# Changelog development
+
+## 1.0.0 — Draf pertama (5 November 2026)
+
+- Membuat implementasi orisinal mengikuti arsitektur teknologi P.I.R.E.
+- Menambahkan React frontend (login, dashboard, produk, transaksi, laporan, prediksi, pengaturan).
+- Menambahkan API Express.js dan model MongoDB untuk penjualan dan stok.
+- Menambahkan generator dataset sintetis 2023–2026 berbasis seed deterministik.
+- Mengembangkan Python XGBRegressor untuk prediksi volume unit/hari.
+- Menambahkan evaluasi MAPE/MAE dan 4 uji otomatis pada model.
+- Menambahkan petunjuk Windows, dokumentasi API, dan pemetaan BAB III.
+
+## Berikutnya
+
+- Verifikasi `npm install` serta `npm run build` pada komputer Windows.
+- Uji API dengan MongoDB aktif dan perbaiki temuan integrasi.
+- Penguatan konsistensi transaksi dengan MongoDB ACID replica set.
+- Audit ketentuan pemanfaatan kode P.I.R.E. jika ingin memodifikasi repository aslinya.
+- Pembuatan diagram BAB III setelah fitur stabil.
