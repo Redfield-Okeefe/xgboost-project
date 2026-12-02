@@ -1,0 +1,74 @@
+name: Deploy main and prototype to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: xgboost-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: main-source
+          persist-credentials: false
+      - name: Checkout prototype
+        uses: actions/checkout@v4
+        with:
+          ref: prototype
+          path: prototype-source
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/configure-pages@v5
+      - name: Build main frontend
+        working-directory: main-source/frontend
+        env:
+          VITE_PAGES_BUILD: 'true'
+          VITE_API_URL: ${{ vars.MAIN_API_URL }}
+        run: |
+          npm install --no-audit --no-fund
+          npm run build -- --base "/${{ github.event.repository.name }}/"
+      - name: Build prototype frontend
+        working-directory: prototype-source/frontend
+        env:
+          VITE_PAGES_BUILD: 'true'
+          VITE_API_URL: ${{ vars.PROTOTYPE_API_URL }}
+        run: |
+          npm install --no-audit --no-fund
+          npm run build -- --base "/${{ github.event.repository.name }}/prototype/"
+      - name: Combine both builds
+        run: |
+          mkdir -p site/prototype
+          cp -a main-source/frontend/dist/. site/
+          cp -a prototype-source/frontend/dist/. site/prototype/
+          touch site/.nojekyll
+          test -f site/index.html
+          test -f site/prototype/index.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy both frontend builds
+        id: deployment
+        uses: actions/deploy-pages@v4

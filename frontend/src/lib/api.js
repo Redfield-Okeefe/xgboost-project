@@ -1,7 +1,13 @@
 import axios from 'axios';
-export const api = axios.create({ baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5000/api', timeout: 100000 });
-api.interceptors.request.use(config=>{ const token=localStorage.getItem('umkm_token');if(token)config.headers.Authorization=`Bearer ${token}`;return config; });
-api.interceptors.response.use(r=>r,err=>{if(err.response?.status===401 && !String(err.config?.url).includes('/auth/login')){localStorage.removeItem('umkm_token');localStorage.removeItem('umkm_user');window.dispatchEvent(new Event('umkm:logout'));}return Promise.reject(err);});
+export const pagesBuild = import.meta.env.VITE_PAGES_BUILD === 'true';
+const configuredURL = (import.meta.env.VITE_API_URL || '').trim();
+export const apiConfigured = !pagesBuild || /^https:\/\/[^\s]+$/i.test(configuredURL);
+const suffix = pagesBuild ? ':' + import.meta.env.BASE_URL : '';
+export const tokenKey = 'umkm_token' + suffix;
+export const userKey = 'umkm_user' + suffix;
+export const api = axios.create({ baseURL: configuredURL || (pagesBuild ? '' : 'http://localhost:5000/api'), timeout: 100000 });
+api.interceptors.request.use(config=>{ if(!apiConfigured)return Promise.reject(new Error('API HTTPS belum dikonfigurasi untuk deployment ini. Jalankan aplikasi secara lokal atau hubungkan backend cloud.')); const token=localStorage.getItem(tokenKey);if(token)config.headers.Authorization=`Bearer ${token}`;return config; });
+api.interceptors.response.use(r=>r,err=>{if(err.response?.status===401 && !String(err.config?.url).includes('/auth/login')){localStorage.removeItem(tokenKey);localStorage.removeItem(userKey);window.dispatchEvent(new Event('umkm:logout'));}return Promise.reject(err);});
 export const errorMessage = e=>e?.response?.data?.message||e?.message||'Terjadi kesalahan.';
 export const money = n=>new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(Number(n)||0);
 export const int = n=>new Intl.NumberFormat('id-ID').format(Number(n)||0);
