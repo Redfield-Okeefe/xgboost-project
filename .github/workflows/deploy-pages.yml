@@ -31,9 +31,11 @@ jobs:
         working-directory: frontend
         env:
           VITE_PAGES_BUILD: 'true'
+          VITE_PROTOTYPE_DEMO: 'true'
           VITE_API_URL: ${{ vars.PROTOTYPE_API_URL }}
         run: |
           npm install --no-audit --no-fund
+          node --test ../tests/browser-demo.test.mjs
           npm run build -- --base "/${{ github.event.repository.name }}/"
       - name: Prepare prototype site and preserve old link
         run: |
