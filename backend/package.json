@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "node --watch src/index.js",
     "start": "node src/index.js",
-    "check": "node --check src/index.js && node --check src/app.js && node --check src/services/database.js && node --check src/services/python.js && node --check src/routes/sales.js && node --check src/routes/demo.js && node --check src/routes/products.js",
+    "check": "node --check src/index.js && node --check src/app.js && node --check src/services/database.js && node --check src/services/python.js && node --check src/routes/sales.js && node --check src/routes/demo.js && node --check src/routes/products.js && node --check src/routes/history.js && node --check src/services/historyCsv.js",
     "test": "node --test tests/*.test.js"
   },
   "dependencies": {

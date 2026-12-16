@@ -1,5 +1,12 @@
 # Changelog development
 
+## Fase 3B — Import histori CSV
+
+- Template, preview server-side, validasi format dan konfirmasi penyimpanan atomik.
+- Duplikasi identik dilewati setelah preview baru; konflik tidak ditimpa; SKU terisolasi per akun dan produk demo ditolak.
+- Sumber CSV ditandai di data harian dan prediksi; stok serta invoice tidak diubah.
+- Prediksi histori impor menolak tanggal kosong dan mengecualikan hari berjalan. Tes parser dan regression API ditambahkan.
+
 ## Fase 3A — Forecast validation
 
 - Menambahkan backtest rekursif sesuai horizon 7/14/30 hari dan baseline mingguan pada blok holdout yang sama.

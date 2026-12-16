@@ -36,6 +36,7 @@ const dailySaleSchema = new Schema({
   date: { type: String, required: true },
   quantity: { type: Number, min: 0, required: true },
   revenue: { type: Number, min: 0, required: true },
+  source: { type: String, enum: ['csv'] }, // absent for existing live/demo aggregates
   isDemo: { type: Boolean, default: false }
 }, { timestamps: true });
 dailySaleSchema.index({ owner: 1, product: 1, date: 1 }, { unique: true });

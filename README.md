@@ -106,6 +106,10 @@ Buka **http://localhost:5173** di browser.
 
 **Penting:** dataset simulasi digunakan khusus demonstrasi dan tidak boleh diklaim berasal dari UMKM riil. Untuk penggunaan dengan data riil, mekanisme import, validasi, dan governance perlu ditambahkan.
 
+## Import data historis aktual (Fase 3B)
+
+Pada Laporan Penjualan, unduh template CSV, isi `date,sku,quantity,revenue` dengan total harian per produk, lalu preview dan konfirmasi. Produk harus sudah terdaftar. Histori tidak mengubah stok atau invoice, tidak menimpa tanggal yang ada, dan hanya memakai data akun yang login. Untuk prediksi dari histori impor, isi hari tanpa penjualan dengan nol yang terverifikasi dan lengkapi tanggal kosong; hari ini dikecualikan dari pelatihan. Lihat [panduan import](docs/HISTORY_IMPORT.md).
+
 ## Struktur folder
 
 ```text

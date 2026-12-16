@@ -9,6 +9,7 @@ import salesRoutes from './routes/sales.js';
 import analyticsRoutes from './routes/analytics.js';
 import forecastRoutes from './routes/forecast.js';
 import demoRoutes from './routes/demo.js';
+import historyRoutes from './routes/history.js';
 export function createApp({pythonReady=false}={}) {
 const app=express();
 if(!process.env.JWT_SECRET || process.env.JWT_SECRET.length<32)throw new Error('Set JWT_SECRET minimal 32 karakter pada backend/.env');
@@ -31,10 +32,11 @@ app.use('/api/sales',salesRoutes);
 app.use('/api/analytics',analyticsRoutes);
 app.use('/api/forecast',forecastRoutes);
 app.use('/api/demo',demoRoutes);
+app.use('/api/history',historyRoutes);
 app.use((req,res)=>res.status(404).json({message:'Endpoint tidak ditemukan.'}));
 app.use((err,req,res,next)=>{
  console.error('[API]',err.message);
- if([409,503].includes(err.statusCode))return res.status(err.statusCode).json({message:err.message});
+ if([400,409,413,503].includes(err.statusCode))return res.status(err.statusCode).json({message:err.message});
  if(err.code===11000)return res.status(409).json({message:'SKU atau email telah digunakan.'});
  if(err.name==='ValidationError'||err.name==='CastError')return res.status(400).json({message:'Validasi data gagal.'});
  res.status(500).json({message:process.env.NODE_ENV==='production'?'Terjadi kesalahan pada server.':err.message});

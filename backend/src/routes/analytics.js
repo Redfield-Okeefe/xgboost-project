@@ -32,7 +32,7 @@ router.get('/top-products', wrap(async (req, res) => {
 router.get('/daily.csv', wrap(async (req,res)=>{
   const docs=await DailySale.find({owner:req.userId}).sort({date:1}).limit(20000).lean();
   const ids=[...new Set(docs.map(x=>String(x.product)))];const products=await Product.find({owner:req.userId,_id:{$in:ids}}).lean();const map=new Map(products.map(x=>[String(x._id),x]));
-  const rows=[['Tanggal','SKU','Produk','Unit Terjual','Total Pendapatan','Dataset Demo'],...docs.map(x=>[x.date,map.get(String(x.product))?.sku||'',map.get(String(x.product))?.name||'',x.quantity,x.revenue,x.isDemo?'Ya':'Tidak'])];
+  const rows=[['Tanggal','SKU','Produk','Unit Terjual','Total Pendapatan','Dataset Demo','Sumber'],...docs.map(x=>[x.date,map.get(String(x.product))?.sku||'',map.get(String(x.product))?.name||'',x.quantity,x.revenue,x.isDemo?'Ya':'Tidak',x.source==='csv'?'Impor CSV':x.isDemo?'Simulasi':'Transaksi'])];
   res.setHeader('Content-Type','text/csv; charset=utf-8');res.setHeader('Content-Disposition','attachment; filename="data-historis-penjualan.csv"');
   res.send('\uFEFF'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n'));
 }));

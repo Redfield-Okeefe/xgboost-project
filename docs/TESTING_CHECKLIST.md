@@ -29,3 +29,7 @@ Baseline video prototype 9 Desember 2026 sudah mendemonstrasikan registrasi, dua
 Tes regresi otomatis main mencakup skenario video dan menggunakan replica set lokal terisolasi. Hasil CI tidak membuktikan koneksi Atlas dari laptop atau alur browser aktual. Lihat LOCAL_ATLAS_REGRESSION.md.
 
 Setelah Anda menjalankan aplikasi di Windows, perbarui checklist dan BAB III (3.6) dengan hasil sebenarnya.
+
+## Fase 3B — Import CSV
+
+Uji browser pada akun khusus: unduh template, preview file, konfirmasi, cek hasil ekspor data harian, impor ulang file identik, konflik tanggal/SKU, data salah, dan jalankan prediksi setelah 90 hari lengkap. Pastikan stok dan invoice tidak berubah. Hasil browser lokal harus dicatat terpisah dari CI.
