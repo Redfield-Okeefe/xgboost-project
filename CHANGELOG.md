@@ -1,5 +1,11 @@
 # Changelog development
 
+## Fase 3A — Forecast validation
+
+- Menambahkan backtest rekursif sesuai horizon 7/14/30 hari dan baseline mingguan pada blok holdout yang sama.
+- Memisahkan metrik satu langkah dan horizon pada halaman prediksi; menampilkan sumber data dan keterbatasan holdout.
+- Mencegah hasil produk lama menimpa hasil produk yang dipilih, dan menambah tes Python serta integrasi API.
+
 ## Local + Atlas regression — 16 Desember 2026
 
 - Mengarahkan setup Windows ke cluster Atlas Salestra dan database salestra_dev.

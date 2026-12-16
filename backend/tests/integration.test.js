@@ -84,6 +84,7 @@ test('replica set: auth, demo seed, stock consistency, isolation, actual XGBoost
  const demo=await Product.findOne({owner,isDemo:true});
  const prediction=await req('/forecast/train',{method:'POST',token,body:{productId:String(demo._id),horizon:7}});
  assert.equal(prediction.status,200,JSON.stringify(prediction.data));assert.equal(prediction.data.predictions.length,7);assert.ok(Number.isFinite(prediction.data.metrics.mae));
+ const evaluation=prediction.data.metrics.horizonBacktest;assert.equal(evaluation.available,true);assert.equal(evaluation.horizon,7);assert.equal(evaluation.xgboost.testCount,evaluation.baseline.testCount);
  const latest=await req('/forecast/latest?productId='+demo._id,{token});assert.equal(latest.status,200);assert.equal(latest.data._id,prediction.data._id);
  assert.equal((await req('/forecast/latest?productId='+demo._id,{token:bt})).data,null);
 });

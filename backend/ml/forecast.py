@@ -6,7 +6,6 @@ No external network needed. The model is fitted on incoming user-scoped data.
 """
 import json
 import sys
-import traceback
 from datetime import timedelta
 import numpy as np
 import pandas as pd
@@ -40,7 +39,7 @@ def series_from_rows(rows):
         raise ValueError('Kolom date dan quantity harus tersedia.')
     df['date'] = pd.to_datetime(df['date'], errors='raise', utc=True).dt.tz_localize(None)
     df['quantity'] = pd.to_numeric(df['quantity'], errors='raise')
-    if df['quantity'].isna().any() or (df['quantity'] < 0).any():
+    if not np.isfinite(df['quantity'].to_numpy(dtype=float)).all() or (df['quantity'] < 0).any():
         raise ValueError('Quantity tidak boleh negatif atau kosong.')
     df = df.groupby('date', as_index=False)['quantity'].sum().sort_values('date')
     dates = pd.date_range(df['date'].min(), df['date'].max(), freq='D')
@@ -51,6 +50,57 @@ def series_from_rows(rows):
     if len(series) < 90:
         raise ValueError('Diperlukan setidaknya 90 hari data penjualan.')
     return series
+
+
+def recursive_predictions(model, target_dates, observed, cap):
+    """Forecast an entire block without reading actuals inside that block."""
+    history = list(observed)
+    predictions = []
+    for date in target_dates:
+        row = pd.DataFrame([features_for(date, history)], columns=FEATURES)
+        value = min(max(0.0, float(model.predict(row)[0])), cap)
+        predictions.append(value)
+        history.append(value)
+    return np.asarray(predictions, dtype=float)
+
+
+def error_metrics(actual, predicted):
+    nonzero = actual > 0
+    return {
+        'mae': round(float(mean_absolute_error(actual, predicted)), 2),
+        'mape': round(float(np.mean(np.abs((actual[nonzero]-predicted[nonzero])/actual[nonzero]))*100), 2) if np.any(nonzero) else None,
+        'testCount': int(len(actual)), 'nonzeroCount': int(nonzero.sum()),
+        'excludedZeros': int((~nonzero).sum())
+    }
+
+
+def horizon_backtest(model, values, dates, start, horizon):
+    """Fixed train split; non-overlapping complete holdout blocks.
+
+    At each origin, actual history before that origin is known; no future
+    actuals are used within a forecast block. The model is not refitted.
+    A weekly seasonal-naive baseline repeats the last observed week.
+    """
+    available = len(values) - start
+    blocks = available // horizon
+    metadata = {'horizon': horizon, 'blocks': blocks, 'holdoutDays': available,
+                'unusedDays': available - blocks*horizon,
+                'method': 'recursive_nonoverlapping_holdout',
+                'baselineMethod': 'seasonal_naive_7'}
+    if not blocks:
+        return {**metadata, 'available': False,
+                'reason': 'Data uji belum cukup untuk satu blok horizon lengkap.'}
+    actual, predicted, baseline = [], [], []
+    cap = max(500.0, float(max(values[:start]))*3.0)
+    for origin in range(start, start+blocks*horizon, horizon):
+        known = values[:origin]
+        predicted.extend(recursive_predictions(model, dates[origin:origin+horizon], known, cap))
+        baseline.extend(np.resize(known[-7:], horizon))
+        actual.extend(values[origin:origin+horizon])
+    actual = np.asarray(actual, dtype=float)
+    return {**metadata, 'available': True,
+            'xgboost': error_metrics(actual, np.asarray(predicted)),
+            'baseline': error_metrics(actual, np.asarray(baseline))}
 
 
 def train(payload):
@@ -76,18 +126,14 @@ def train(payload):
     nz = y_test > 0
     mape = float(np.mean(np.abs((y_test[nz]-test_pred[nz])/y_test[nz]))*100) if np.any(nz) else None
     mae = float(mean_absolute_error(y_test, test_pred))
+    horizon_eval = horizon_backtest(model, values, dates, 14+cutoff, horizon)
     # Refit on all observed data after time-ordered holdout evaluation.
     final = XGBRegressor(**params)
     final.fit(X, y)
-    hist = list(values)
-    future=[]
-    for _ in range(horizon):
-        date = dates[-1] + timedelta(days=len(future)+1)
-        row = pd.DataFrame([features_for(date, hist)], columns=FEATURES)
-        predicted = max(0.0, float(final.predict(row)[0]))
-        predicted = min(predicted, max(500.0, float(max(values))*3.0))
-        future.append({'date':date.strftime('%Y-%m-%d'),'quantity':round(predicted,1)})
-        hist.append(predicted)
+    future_dates = [dates[-1]+timedelta(days=i) for i in range(1,horizon+1)]
+    future_values = recursive_predictions(final, future_dates, values, max(500.0,float(max(values))*3.0))
+    future = [{'date': d.strftime('%Y-%m-%d'), 'quantity': round(float(v),1)}
+              for d,v in zip(future_dates,future_values)]
     test_idx = dates[14+cutoff:]
     stride=max(1,len(test_idx)//24)
     test_preview=[{'date':d.strftime('%Y-%m-%d'),'actual':round(float(a),1),'predicted':round(float(p),1)} for d,a,p in zip(test_idx[::stride],y_test[::stride],test_pred[::stride])][-28:]
@@ -95,7 +141,8 @@ def train(payload):
     return {'metrics':{'mape':round(mape,2) if mape is not None else None,'mae':round(mae,2),
                         'excludedZeros':int((~nz).sum()),'testCount':int(len(y_test)),
                         'nonzeroCount':int(nz.sum()),'split':'Kronologis 80% train / 20% test',
-                        'note':'Evaluasi satu-langkah: fitur lag pada test menggunakan data aktual sebelumnya.'},
+                        'note':'Evaluasi satu-langkah: fitur lag pada test menggunakan data aktual sebelumnya.',
+                        'horizonBacktest':horizon_eval},
             'testPreview':test_preview,'history':recent,'predictions':future,
             'trainedRows':int(len(values)),'lastDataDate':dates[-1].strftime('%Y-%m-%d')}
 

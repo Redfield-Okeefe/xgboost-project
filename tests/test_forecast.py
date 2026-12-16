@@ -55,3 +55,49 @@ def test_invalid_horizon_is_rejected():
     p = call(make_rows(120), 3)
     assert p.returncode != 0
     assert 'Horizon' in p.stderr
+
+
+def test_horizon_backtest_matches_holdout_and_baseline():
+    r = json.loads(call(make_rows(250), 14).stdout)
+    b = r['metrics']['horizonBacktest']
+    assert b['available'] is True
+    assert b['horizon'] == 14
+    assert b['blocks'] == 3
+    assert b['xgboost']['testCount'] == b['baseline']['testCount'] == 42
+    assert b['unusedDays'] == 6
+    assert b['xgboost']['mae'] >= 0
+    rows = make_rows(250)
+    actual = np.array([x['quantity'] for x in rows], dtype=float)
+    start = 14 + int((len(rows)-14)*.8)
+    errors = []
+    for origin in range(start, start+42, 14):
+        errors.extend(abs(actual[origin:origin+14]-np.resize(actual[origin-7:origin],14)))
+    assert b['baseline']['mae'] == round(float(np.mean(errors)),2)
+
+
+def test_short_holdout_reports_unavailable_without_blocking_forecast():
+    p = call(make_rows(90), 30)
+    assert p.returncode == 0, p.stderr
+    r = json.loads(p.stdout)
+    assert len(r['predictions']) == 30
+    b = r['metrics']['horizonBacktest']
+    assert b['available'] is False
+    assert b['blocks'] == 0
+    assert 'xgboost' not in b
+
+
+def test_recursive_block_does_not_use_future_actuals():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('salestra_forecast', SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    class LagModel:
+        def predict(self, frame):
+            return frame['lag1'].to_numpy()+1
+    dates = pd.date_range('2025-01-01', periods=21)
+    values = np.arange(21,dtype=float)
+    result = module.recursive_predictions(LagModel(),dates[14:],values[:14],500)
+    np.testing.assert_array_equal(result,np.arange(14,21))
+    # Change unseen actuals: predictions from the same origin stay identical.
+    values[14:] = 999
+    np.testing.assert_array_equal(module.recursive_predictions(LagModel(),dates[14:],values[:14],500),result)

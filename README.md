@@ -143,7 +143,8 @@ UMKM-Sales-XGBoost/
 - **Target**: unit terjual per produk per hari, bukan nominal rupiah.
 - **Feature engineering**: `dayofweek`, `month`, `dayofyear`, `is_weekend`, `lag1`, `lag7`, `lag14`, `rolling7`, `rolling14`.
 - **Pemisahan data**: kronologis 80% train dan 20% test pada baris berfitur.
-- **Backtest**: one-step-ahead; fitur untuk setiap sampel test memakai data aktual periode sebelumnya, bukan prediksi multi-step.
+- **Backtest satu langkah**: fitur untuk setiap sampel test memakai data aktual periode sebelumnya.
+- **Backtest horizon**: blok uji utuh tanpa tumpang tindih dengan panjang 7/14/30 hari. Model dilatih pada 80% awal dan tidak dilatih ulang selama evaluasi; tiap blok menggunakan aktual sebelum awal blok dan prediksi rekursif di dalam blok. Dibandingkan dengan seasonal naive lag 7 pada tanggal yang sama. Sisa blok tidak dihitung; jika data uji tidak cukup, hasil horizon ditandai belum tersedia.
 - **MAPE**: hanya pada pengamatan dengan actual > 0; jumlah pengamatan nol dilaporkan.
 - **MAE**: mencakup seluruh pengamatan test, termasuk actual = 0.
 - **Prediksi masa depan**: setelah evaluasi, model dilatih ulang dengan seluruh data; fitur lag berikutnya dihitung secara rekursif dari hasil prediksi sebelumnya.
