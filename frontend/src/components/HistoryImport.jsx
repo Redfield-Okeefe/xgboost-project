@@ -7,7 +7,7 @@ import './history-import.css';
 export default function HistoryImport(){
  const [csv,setCsv]=useState(''),[name,setName]=useState(''),[preview,setPreview]=useState(null);
  const [busy,setBusy]=useState(''),[notice,setNotice]=useState(null),[confirmed,setConfirmed]=useState(false);
- const fileInput=useRef(null);
+ const fileInput=useRef(null),commitLock=useRef(false);
  async function selectFile(e){
   const file=e.target.files?.[0];setCsv('');setPreview(null);setConfirmed(false);setNotice(null);setName('');
   if(!file)return;
@@ -26,14 +26,14 @@ export default function HistoryImport(){
   catch(err){setNotice({type:'error',message:errorMessage(err)})}finally{setBusy('')}
  }
  async function commit(){
-  if(!confirmed||!preview?.canImport||busy)return;
+  if(commitLock.current||!confirmed||!preview?.canImport||busy)return;commitLock.current=true;
   setBusy('import');setNotice(null);
   try{
    const {data}=await api.post('/history/import',{csv,fingerprint:preview.fingerprint});
    setNotice({type:'success',message:data.inserted+' baris disimpan, '+data.duplicates+' baris identik dilewati. Data siap digunakan untuk prediksi setelah memenuhi syarat.'});
    setCsv('');setName('');if(fileInput.current)fileInput.current.value='';
   }catch(err){setNotice({type:'error',message:errorMessage(err)})}
-  finally{setBusy('');setPreview(null);setConfirmed(false)}
+  finally{commitLock.current=false;setBusy('');setPreview(null);setConfirmed(false)}
  }
  return <section className="panel history-import">
   <div className="panel-head"><div><div className="panel-eyebrow">DATA HISTORIS</div><h2>Impor penjualan harian</h2><p>Tambahkan data UMKM untuk pelatihan XGBoost, tanpa mengubah stok atau membuat invoice.</p></div><button type="button" className="btn btn-outline" disabled={!!busy} onClick={template}><Download size={17}/> Template CSV</button></div>
@@ -47,7 +47,7 @@ export default function HistoryImport(){
    {preview&&<div className="history-preview">
     <div className="history-counts"><span><b>{int(preview.total)}</b> baris</span><span><b>{int(preview.newRows)}</b> baru</span><span><b>{int(preview.duplicates)}</b> identik</span><span><b>{int(preview.errorCount)}</b> bermasalah</span></div>
     {!!preview.errors.length&&<div role="alert"><b>Perbaiki CSV sebelum menyimpan:</b><ul>{preview.errors.map((err,i)=><li key={i}>Baris {err.line}: {err.message}</li>)}</ul>{preview.errorCount>preview.errors.length&&<p>Hanya 50 kesalahan pertama ditampilkan.</p>}</div>}
-    {!!preview.preview.length&&<div className="table-scroll"><table className="data-table"><thead><tr><th>TANGGAL</th><th>SKU / PRODUK</th><th>UNIT</th><th>PENDAPATAN</th><th>STATUS</th></tr></thead><tbody>{preview.preview.map(r=><tr key={r.line}><td>{r.date}</td><td>{r.sku} · {r.productName}</td><td>{int(r.quantity)}</td><td>{money(r.revenue)}</td><td>{r.status==='new'?'Baru':'Identik (lewati)'}</td></tr>)}</tbody></table></div>}
+    {!!preview.preview.length&&<div className="table-scroll"><table className="data-table responsive-table"><thead><tr><th>TANGGAL</th><th>SKU / PRODUK</th><th>UNIT</th><th>PENDAPATAN</th><th>STATUS</th></tr></thead><tbody>{preview.preview.map(r=><tr key={r.line}><td data-label="Tanggal">{r.date}</td><td data-label="SKU / Produk">{r.sku} · {r.productName}</td><td data-label="Unit">{int(r.quantity)}</td><td data-label="Pendapatan">{money(r.revenue)}</td><td data-label="Status">{r.status==='new'?'Baru':'Identik (lewati)'}</td></tr>)}</tbody></table></div>}
     <p>Preview {preview.preview.length} baris valid pertama dari {name}. Histori yang sudah ada tidak akan ditimpa.</p>
     {preview.canImport&&<><label className="history-confirm"><input type="checkbox" checked={confirmed} disabled={!!busy} onChange={e=>setConfirmed(e.target.checked)}/> Saya memastikan data ini merupakan histori aktual, bukan data simulasi, dan nilai pendapatan sudah sesuai.</label><button type="button" className="btn btn-primary" disabled={!confirmed||!!busy} onClick={commit}><Check size={17}/>{busy==='import'?'Menyimpan...':'Simpan histori'}</button></>}
    </div>}

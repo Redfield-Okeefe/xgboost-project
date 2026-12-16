@@ -7,8 +7,15 @@ export const tokenKey = 'umkm_token' + suffix;
 export const userKey = 'umkm_user' + suffix;
 export const api = axios.create({ baseURL: configuredURL || (pagesBuild ? '' : 'http://localhost:5000/api'), timeout: 100000 });
 api.interceptors.request.use(config=>{ if(!apiConfigured)return Promise.reject(new Error('API HTTPS belum dikonfigurasi untuk deployment ini. Jalankan aplikasi secara lokal atau hubungkan backend cloud.')); const token=localStorage.getItem(tokenKey);if(token)config.headers.Authorization=`Bearer ${token}`;return config; });
-api.interceptors.response.use(r=>r,err=>{if(err.response?.status===401 && !String(err.config?.url).includes('/auth/login')){localStorage.removeItem(tokenKey);localStorage.removeItem(userKey);window.dispatchEvent(new Event('umkm:logout'));}return Promise.reject(err);});
-export const errorMessage = e=>e?.response?.data?.message||e?.message||'Terjadi kesalahan.';
+api.interceptors.response.use(r=>r,err=>{if(err.response?.status===401 && !String(err.config?.url).includes('/auth/login') && err.config?.headers?.Authorization===`Bearer ${localStorage.getItem(tokenKey)}`){localStorage.removeItem(tokenKey);localStorage.removeItem(userKey);window.dispatchEvent(new Event('umkm:session-expired'));}return Promise.reject(err);});
+export const errorMessage = e=>{
+ const status=e?.response?.status;
+ if(status>=500&&status!==503)return 'Terjadi kesalahan server. Coba lagi nanti.';
+ if(status===429)return 'Terlalu banyak permintaan. Coba lagi beberapa saat.';
+ if(status===401)return e?.response?.data?.message||'Sesi berakhir. Silakan masuk kembali.';
+ if(!e?.response)return e?.code==='ECONNABORTED'?'Permintaan melewati batas waktu.':'Koneksi tidak tersedia. Periksa jaringan dan server lokal.';
+ return e?.response?.data?.message||'Permintaan tidak berhasil.';
+};
 export const money = n=>new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(Number(n)||0);
 export const int = n=>new Intl.NumberFormat('id-ID').format(Number(n)||0);
 export const shortDate = s=>new Date(/^\d{4}-\d{2}-\d{2}$/.test(String(s))?s+'T12:00:00+07:00':s).toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta',day:'2-digit',month:'short',year:'numeric'});

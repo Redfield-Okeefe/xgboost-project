@@ -1,0 +1,26 @@
+:root{--motion-fast:140ms;--motion-normal:190ms;--motion-ease:cubic-bezier(.2,.75,.25,1)}
+@keyframes page-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@keyframes dialog-in{from{opacity:0;transform:translateY(7px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes backdrop-in{from{opacity:0}to{opacity:1}}
+@keyframes skeleton-pulse{0%,100%{opacity:.65}50%{opacity:1}}
+.page-enter{animation:page-in var(--motion-normal) var(--motion-ease);min-width:0}
+.btn,.icon-btn,.row-actions button,.nav-link{transition:background var(--motion-fast),color var(--motion-fast),border-color var(--motion-fast),transform var(--motion-fast)}
+.btn:active:not(:disabled),.icon-btn:active:not(:disabled),.row-actions button:active:not(:disabled){transform:scale(.98)}
+.salestra-dialog{position:fixed;inset:0;margin:auto;border:1px solid var(--line);color:var(--ink);width:min(510px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain;animation:dialog-in var(--motion-normal) var(--motion-ease);padding:24px}
+.salestra-dialog::backdrop{background:#18251f78;animation:backdrop-in var(--motion-normal) ease-out}
+.salestra-dialog:not([open]){display:none}
+.salestra-dialog .modal-actions{border-top:1px solid var(--line);padding-top:16px;flex-wrap:wrap}
+.salestra-dialog .modal-actions .btn{flex:0 1 auto}
+.notice,.field-error,.session-notice{animation:page-in var(--motion-fast) var(--motion-ease)}
+.field-error{display:block;color:#B42318;font-size:12px;font-weight:500;line-height:1.45;overflow-wrap:anywhere}
+.field input[aria-invalid=true],.field select[aria-invalid=true]{border-color:#B42318;background:#fff9f8}
+.field input[aria-invalid=true]:focus,.field select[aria-invalid=true]:focus{outline-color:#B42318;box-shadow:none}
+.session-notice{color:#245A92;background:#EAF2FB;border-radius:8px;padding:12px;margin-bottom:14px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.skeleton-card,.skeleton-chart{padding:16px;display:grid;gap:12px;min-height:112px}
+.skeleton-card i,.skeleton-chart i{display:block;background:#e6ebe6;border-radius:5px;animation:skeleton-pulse 1.4s ease-in-out infinite}
+.skeleton-card i:first-child{width:65%;height:12px}.skeleton-card i:nth-child(2){width:85%;height:25px}.skeleton-card i:last-child{width:55%;height:10px}
+.skeleton-chart{min-height:250px}.skeleton-chart i:first-child{width:45%;height:17px}.skeleton-chart i:last-child{height:180px}
+@media(max-width:1023px){.sidebar-shade{display:block;position:fixed;inset:0;background:#18251f70;z-index:39;opacity:0;visibility:hidden;pointer-events:none;transition:opacity var(--motion-normal),visibility var(--motion-normal)}.sidebar-shade.show{opacity:1;visibility:visible;pointer-events:auto}}
+@media(max-width:767px){.salestra-dialog{width:calc(100vw - 24px);max-height:calc(100dvh - 24px);padding:18px}.salestra-dialog .modal-actions .btn{flex:1 1 120px}.field input,.field select{font-size:16px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}.salestra-dialog::backdrop{animation:none!important}}
