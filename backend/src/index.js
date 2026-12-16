@@ -4,10 +4,16 @@ import {createApp} from './app.js';
 import {connectDatabase} from './services/database.js';
 import {checkPython} from './services/python.js';
 const port=Number(process.env.PORT||5000);
+let stage='configuration';
 try{
  const app=createApp({pythonReady:true});
+ stage='python';
  await checkPython();
+ console.log('[startup] Python/XGBoost ready');
+ stage='database';
  await connectDatabase(process.env.MONGO_URI);
+ console.log('[startup] MongoDB ready');
+ stage='listen';
  const server=app.listen(port,'0.0.0.0',()=>console.log('Arunika API ready on port '+port));
  server.on('error',async()=>{console.error('Server gagal membuka port.');await mongoose.disconnect();process.exit(1);});
  for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>{
@@ -15,7 +21,10 @@ try{
   server.close(async()=>{await mongoose.disconnect();clearTimeout(deadline);process.exit(0);});
  });
 }catch(error){
- console.error('Backend gagal dimulai:',error.message.includes('replica set')?error.message:'Periksa MONGO_URI, JWT_SECRET, koneksi MongoDB, dan instalasi Python/XGBoost.');
+ const safeToken=value=>typeof value==='string'||typeof value==='number'?(/^[A-Za-z0-9_-]{1,80}$/.test(String(value))?String(value):'unknown'):'unknown';
+ const hints={configuration:'Periksa JWT_SECRET dan TRUST_PROXY_HOPS.',python:'Periksa PYTHON_BIN dan dependency XGBoost.',database:'Periksa MONGO_URI, autentikasi, DNS, Network Access dan replica set.',listen:'Periksa PORT.'};
+ console.error('[startup] Gagal', {stage,name:safeToken(error?.name),code:safeToken(error?.code),syscall:safeToken(error?.syscall)});
+ console.error(hints[stage]);
  await mongoose.disconnect().catch(()=>{});
  process.exit(1);
 }

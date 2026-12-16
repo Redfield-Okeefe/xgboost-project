@@ -23,7 +23,7 @@ app.get('/api/health',async(_req,res)=>{
  let connected=false;
  try{if(mongoose.connection.readyState===1){await mongoose.connection.db.command({ping:1},{timeoutMS:2500});connected=true;}}catch{}
  const ok=connected&&pythonReady;
- res.status(ok?200:503).json({ok,database:connected?'connected':'disconnected',python:pythonReady?'ready':'unavailable',version:'1.1.0'});
+ res.status(ok?200:503).json({ok,database:connected?'connected':'disconnected',python:pythonReady?'ready':'unavailable',version:'1.1.1'});
 });
 app.use('/api/auth',authRoutes);
 app.use('/api/products',productsRoutes);
