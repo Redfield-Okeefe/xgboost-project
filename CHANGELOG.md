@@ -1,5 +1,11 @@
 # Changelog development
 
+## Fase 4A — Interaction polish & final regression
+
+- Lightweight CSS motion, skeleton dashboard, native accessible dialog, logout confirmation and unsaved product edits.
+- Inline form validation and stricter server-side inputs; session expiration handling, retry and pending locks.
+- Extended browser regression across six viewport sizes and negative API cases.
+
 ## Fase 3C — Retail Workspace
 
 - Rebrand Salestra, responsive navigation, accessible confirmations, consistent tokens and layouts.

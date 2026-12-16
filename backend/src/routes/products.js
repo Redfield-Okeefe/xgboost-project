@@ -2,7 +2,10 @@ import { Router } from 'express';
 import { transaction, conflict } from '../services/database.js';
 import { Product, Sale, DailySale } from '../models/index.js';
 import { auth } from '../middleware/auth.js';
-import { wrap, money, safeId } from '../services/utils.js';
+import { wrap, money, safeId, numericInput } from '../services/utils.js';
+const validText=(v,min,max)=>typeof v==='string'&&v.trim().length>=min&&v.trim().length<=max;
+const validSku=v=>validText(v,1,120)&&!/[\x00-\x1f\x7f]/.test(v.trim());
+const stockNumber=v=>numericInput(v)&&Number.isSafeInteger(Number(v))&&Number(v)>=0;
 const router = Router();
 router.use(auth);
 router.get('/', wrap(async (req, res) => {
@@ -12,11 +15,11 @@ router.get('/', wrap(async (req, res) => {
 }));
 router.post('/', wrap(async (req, res) => {
   const { name, sku, category, price, stock, minStock = 10 } = req.body || {};
-  if (typeof name !== 'string' || name.trim().length < 2 || typeof sku !== 'string' || !sku.trim() ||
-      !money(price) || !Number.isSafeInteger(Number(stock)) || Number(stock) < 0 || !Number.isSafeInteger(Number(minStock)) || Number(minStock) < 0) {
+  if (!validText(name,2,120) || !validSku(sku) || (category!==undefined&&!validText(category,1,80)) ||
+      !money(price) || !stockNumber(stock) || !stockNumber(minStock)) {
     return res.status(400).json({ message: 'Data produk tidak valid. Periksa nama, SKU, harga dan stok.' });
   }
-  const item = await Product.create({ owner: req.userId, name: name.trim(), sku: sku.trim().toUpperCase(), category: String(category || 'Lainnya'), price: Number(price), stock: Number(stock), minStock: Number(minStock) });
+  const item = await Product.create({ owner: req.userId, name: name.trim(), sku: sku.trim().toUpperCase(), category: category?.trim() || 'Lainnya', price: Number(price), stock: Number(stock), minStock: Number(minStock) });
   res.status(201).json(item);
 }));
 router.patch('/:id', wrap(async (req, res) => {
@@ -24,9 +27,11 @@ router.patch('/:id', wrap(async (req, res) => {
   const allowed = {};
   for (const key of ['name', 'sku', 'category', 'price', 'stock', 'minStock']) if (Object.hasOwn(req.body || {}, key)) allowed[key] = req.body[key];
   if (!Object.keys(allowed).length) return res.status(400).json({ message: 'Tidak ada data untuk diperbarui.' });
-  if (allowed.name !== undefined && (typeof allowed.name !== 'string' || allowed.name.trim().length < 2)) return res.status(400).json({ message: 'Nama minimal 2 karakter.' });
-  if (allowed.sku !== undefined && (typeof allowed.sku !== 'string' || !allowed.sku.trim())) return res.status(400).json({ message: 'SKU tidak valid.' });
-  for (const key of ['stock','minStock']) if (allowed[key] !== undefined && (!Number.isSafeInteger(Number(allowed[key])) || Number(allowed[key]) < 0)) return res.status(400).json({ message: `${key} harus bilangan bulat nonnegatif.` });
+  if (allowed.name !== undefined && !validText(allowed.name,2,120)) return res.status(400).json({ message: 'Nama minimal 2 karakter.' });
+  if (allowed.sku !== undefined && !validSku(allowed.sku)) return res.status(400).json({ message: 'SKU tidak valid.' });
+  for (const key of ['stock','minStock']) if (allowed[key] !== undefined && !stockNumber(allowed[key])) return res.status(400).json({ message: `${key} harus bilangan bulat nonnegatif.` });
+  if (allowed.category !== undefined && !validText(allowed.category,1,80)) return res.status(400).json({message:'Kategori tidak valid.'});
+  if (allowed.category !== undefined) allowed.category=allowed.category.trim();
   if (allowed.price !== undefined && !money(allowed.price)) return res.status(400).json({ message: 'Harga tidak valid.' });
   for (const key of ['stock','minStock','price']) if (allowed[key] !== undefined) allowed[key] = Number(allowed[key]);
   if (allowed.sku !== undefined) allowed.sku = allowed.sku.trim().toUpperCase();

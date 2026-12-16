@@ -7,9 +7,9 @@ const router = Router();
 const expose = u => ({ id: u._id, name: u.name, email: u.email });
 router.post('/register', wrap(async (req, res) => {
   const { name, email, password } = req.body || {};
-  if (typeof name !== 'string' || name.trim().length < 2 || name.length > 80 ||
-      !/^\S+@\S+\.\S+$/.test(String(email)) || typeof password !== 'string' || password.length < 8) {
-    return res.status(400).json({ message: 'Nama, email valid, dan password minimal 8 karakter wajib diisi.' });
+  if (typeof name !== 'string' || name.trim().length < 2 || name.trim().length > 80 ||
+      typeof email !== 'string' || email.trim().length>254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) || typeof password !== 'string' || password.length < 8 || Buffer.byteLength(password,'utf8')>72) {
+    return res.status(400).json({ message: 'Nama, email valid, dan password minimal 8 karakter (maksimal 72 byte) wajib diisi.' });
   }
   const cleanEmail = String(email).trim().toLowerCase();
   if (await User.exists({ email: cleanEmail })) return res.status(409).json({ message: 'Email sudah terdaftar.' });
@@ -18,7 +18,7 @@ router.post('/register', wrap(async (req, res) => {
 }));
 router.post('/login', wrap(async (req, res) => {
   const { email, password } = req.body || {};
-  if (typeof email !== 'string' || typeof password !== 'string') return res.status(400).json({ message: 'Email dan password wajib diisi.' });
+  if (typeof email !== 'string' || !email.trim() || typeof password !== 'string' || !password) return res.status(400).json({ message: 'Email dan password wajib diisi.' });
   const user = await User.findOne({ email: email.trim().toLowerCase() });
   if (!user || !(await bcrypt.compare(password, user.passwordHash))) return res.status(401).json({ message: 'Email atau password salah.' });
   res.json({ token: signToken(user), user: expose(user) });

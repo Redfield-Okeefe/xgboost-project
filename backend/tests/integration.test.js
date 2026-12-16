@@ -32,6 +32,8 @@ test('replica set: auth, demo seed, stock consistency, isolation, actual XGBoost
  assert.equal((await req('/health/live')).status,200);
  assert.equal((await req('/products')).status,401);
  const health=await req('/health');assert.equal(health.status,200);assert.equal(health.data.python,'ready');
+ assert.equal((await req('/auth/register',{method:'POST',body:{name:'Test',email:['test@example.test'],password:'Test-only-123!'}})).status,400);
+ assert.equal((await req('/auth/register',{method:'POST',body:{name:'Test',email:'long@example.test',password:'x'.repeat(73)}})).status,400);
  const a={name:'Owner A',email:'a@example.test',password:'Test-only-123!'};
  const registered=await req('/auth/register',{method:'POST',body:a});assert.equal(registered.status,201);const token=registered.data.token,owner=registered.data.user.id;
  assert.equal((await req('/auth/register',{method:'POST',body:a})).status,409);
@@ -42,8 +44,11 @@ test('replica set: auth, demo seed, stock consistency, isolation, actual XGBoost
  const seed=await Promise.all([req('/demo/seed',{method:'POST',token}),req('/demo/seed',{method:'POST',token})]);
  assert.deepEqual(seed.map(x=>x.status).sort(),[201,409]);
  assert.equal(await Product.countDocuments({owner}),6);assert.equal(await Sale.countDocuments({owner}),14);assert.equal(await DailySale.countDocuments({owner}),1086);
+ for(const invalid of [{price:null},{stock:''},{stock:true},{minStock:[]},{category:{}},{sku:'x'.repeat(121)}])assert.equal((await req('/products',{method:'POST',token,body:{name:'Invalid',sku:'INVALID',category:'Minuman',price:1,stock:1,...invalid}})).status,400);
  const p=await req('/products',{method:'POST',token,body:{name:'Test product',sku:'TEST-001',category:'Minuman',price:17000,stock:10,minStock:3}});assert.equal(p.status,201);
  const productId=p.data._id;
+ assert.equal((await req('/products/'+productId,{method:'PATCH',token,body:{stock:null}})).status,400);
+ assert.equal((await req('/sales',{method:'POST',token,body:{productId,quantity:true}})).status,400);
  const results=await Promise.all([req('/sales',{method:'POST',token,body:{productId,quantity:6}}),req('/sales',{method:'POST',token,body:{productId,quantity:6}})]);
  assert.deepEqual(results.map(x=>x.status).sort(),[201,409]);
  assert.equal((await Product.findById(productId)).stock,4);

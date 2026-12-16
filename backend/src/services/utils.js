@@ -4,10 +4,11 @@ export const dateKey = (d) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia
 export function wrap(fn) {
   return (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 }
+export const numericInput = v => typeof v==='number'||(typeof v==='string'&&v.trim()!=='');
 export function positiveInteger(v) {
-  return Number.isSafeInteger(Number(v)) && Number(v) > 0;
+  return numericInput(v) && Number.isSafeInteger(Number(v)) && Number(v) > 0;
 }
-export function money(v) { return Number.isFinite(Number(v)) && Number(v) >= 0; }
+export function money(v) { return numericInput(v) && Number.isFinite(Number(v)) && Number(v) >= 0; }
 export function csvCell(v) {
   const value = String(v ?? '');
   const guarded = /^[\s]*[=+@-]/.test(value) ? "'" + value : value;
