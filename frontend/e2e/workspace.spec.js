@@ -12,6 +12,11 @@ test('responsive workspace and actual API workflow',async({page},info)=>{
  await expect(page.locator('.auth-layout')).toHaveCount(0);
  await expect(page.getByRole('dialog')).toHaveCount(0);
  await expect(registration).toHaveCSS('background-color','rgb(255, 255, 255)');
+ const registrationCard=registration.locator('.registration-content');
+ await expect(registrationCard).toHaveCSS('background-color','rgb(255, 255, 255)');
+ await expect(registrationCard).toHaveCSS('border-top-width','1px');
+ await expect(registrationCard).toHaveCSS('border-top-style','solid');
+ await expect.poll(()=>registrationCard.evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&el.scrollWidth<=el.clientWidth+1})).toBe(true);
  const returnLink=registration.getByRole('link',{name:'Kembali ke login'});
  await expect(returnLink).toHaveCSS('text-decoration-line','none');
  await expect(returnLink).toHaveCSS('background-color','rgba(0, 0, 0, 0)');

@@ -27,7 +27,7 @@
 
 /* Registration is a separate, full-white page with normal document scrolling. */
 .registration-page{box-sizing:border-box;min-height:100vh;min-height:100dvh;width:100%;background:#fff;display:grid;justify-items:center;align-items:center;padding:24px 20px}
-.registration-content{width:min(100%,440px);min-width:0;background:#fff;animation:page-in var(--motion-normal) var(--motion-ease)}
+.registration-content{box-sizing:border-box;width:min(100%,490px);min-width:0;background:#fff;border:1px solid #dde4de;border-radius:16px;padding:24px;box-shadow:0 6px 24px rgba(24,37,31,.045);animation:page-in var(--motion-normal) var(--motion-ease)}
 .registration-brand{display:flex;align-items:center;gap:10px;font-size:24px;font-weight:750;letter-spacing:-.04em;margin-bottom:20px;color:var(--ink)}
 .registration-brand .brand-icon{width:38px;height:38px;display:grid;place-items:center}
 .registration-content h1{font-size:26px;line-height:1.2;font-weight:650;margin:0 0 8px}
@@ -49,6 +49,6 @@
 .register-return-link:focus-visible,.auth-register-link:focus-visible{outline:2px solid var(--brand);outline-offset:2px;border-radius:4px}
 .register-footer{margin:5px 0 0;text-align:center;font-size:12px}
 .auth-card .notice{align-items:flex-start}
-@media(max-height:740px){.registration-page{align-items:start;padding-top:18px;padding-bottom:18px}.registration-brand{margin-bottom:12px}.register-intro{margin-bottom:14px}.register-form{gap:10px}}
-@media(max-width:767px){.registration-page{padding:24px 20px}.registration-content h1{font-size:24px}}
+@media(max-height:740px){.registration-page{align-items:start;padding-top:14px;padding-bottom:14px}.registration-content{padding:18px 24px}.registration-brand{margin-bottom:12px}.register-intro{margin-bottom:14px}.register-form{gap:10px}}
+@media(max-width:767px){.registration-page{padding:16px 12px;align-items:safe center}.registration-content{padding:20px 16px;border-radius:14px}.registration-content h1{font-size:24px}}
 @media(prefers-reduced-motion:reduce){.registration-content{animation:none}}
