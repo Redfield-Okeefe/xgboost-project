@@ -53,6 +53,9 @@ test('responsive workspace and actual API workflow',async({page},info)=>{
  async function noOverflow(){await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)}
  async function nav(name){const trigger=page.getByRole('button',{name:'Buka menu'});if(await trigger.isVisible())await trigger.click();await page.getByRole('navigation',{name:'Menu utama'}).getByRole('link',{name,exact:true}).click()}
  await expect(page.getByText('Pendapatan 30 Hari')).toBeVisible();await noOverflow();
+ const hamburger=page.locator('.topbar .mobile-menu');
+ if(page.viewportSize().width>=1024){await expect(hamburger).toBeHidden();await expect(page.locator('.sidebar')).toBeVisible();}
+ else{await expect(hamburger).toBeVisible();await hamburger.click();await expect(page.getByRole('dialog',{name:'Navigasi utama'})).toBeVisible();await page.keyboard.press('Escape');await expect(hamburger).toBeFocused();}
  await page.screenshot({path:info.outputPath('dashboard.png'),fullPage:true});
  await nav('Produk & Stok');await page.getByRole('button',{name:'Tambah Produk',exact:true}).click();
  const modal=page.getByRole('dialog',{name:'Tambah Produk Baru'});

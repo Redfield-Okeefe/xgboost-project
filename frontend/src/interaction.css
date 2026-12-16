@@ -52,3 +52,7 @@
 @media(max-height:740px){.registration-page{align-items:start;padding-top:14px;padding-bottom:14px}.registration-content{padding:18px 24px}.registration-brand{margin-bottom:12px}.register-intro{margin-bottom:14px}.register-form{gap:10px}}
 @media(max-width:767px){.registration-page{padding:16px 12px;align-items:safe center}.registration-content{padding:20px 16px;border-radius:14px}.registration-content h1{font-size:24px}}
 @media(prefers-reduced-motion:reduce){.registration-content{animation:none}}
+
+/* Desktop has a persistent sidebar. Override the generic .icon-btn display rule. */
+@media(min-width:1024px){.topbar .mobile-menu.icon-btn,.sidebar .close-mobile{display:none}}
+@media(max-width:1023px){.topbar .mobile-menu.icon-btn{display:inline-flex}}
