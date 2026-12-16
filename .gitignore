@@ -8,3 +8,6 @@
 !**/ml/models/.gitkeep
 *.pyc
 .DS_Store
+
+frontend/test-results/
+frontend/playwright-report/

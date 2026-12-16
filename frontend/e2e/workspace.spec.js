@@ -47,4 +47,6 @@ test('responsive workspace and actual API workflow',async({page},info)=>{
  await nav('Prediksi');await page.getByRole('button',{name:'Latih & Prediksi'}).click();
  await expect(page.getByRole('heading',{name:'Evaluasi prediksi 7 hari'})).toBeVisible({timeout:60000});await noOverflow();
  await page.screenshot({path:info.outputPath('forecast.png'),fullPage:true});
+ await nav('Ringkasan');await expect(page.getByText('Pendapatan 30 Hari')).toBeVisible();await noOverflow();await page.screenshot({path:info.outputPath('dashboard-populated.png'),fullPage:true});
+ await page.getByRole('link',{name:'Pengaturan akun'}).click();await expect(page.getByRole('heading',{name:'Pengaturan',exact:true})).toBeVisible();await noOverflow();await page.screenshot({path:info.outputPath('settings.png'),fullPage:true});
 });

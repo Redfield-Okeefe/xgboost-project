@@ -39,7 +39,7 @@ jobs:
           cd ../frontend
           for i in $(seq 1 60); do if curl -fsS http://127.0.0.1:5000/api/health; then break; fi; sleep 1; done
           curl -fsS http://127.0.0.1:5000/api/health
-          npm run test:e2e
+          VITE_API_URL=http://127.0.0.1:5000/api npm run test:e2e
       - if: always()
         uses: actions/upload-artifact@v4
         with:

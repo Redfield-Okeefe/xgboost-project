@@ -15,7 +15,7 @@ function reportQuery(req){
  if(from&&to&&from>to)throw bad('Tanggal awal melebihi tanggal akhir.');
  if(from||to){filter.soldAt={};if(from)filter.soldAt.$gte=new Date(from+'T00:00:00+07:00');if(to)filter.soldAt.$lt=new Date(new Date(to+'T00:00:00+07:00').getTime()+86400000)}
  if(q!==undefined&&typeof q!=='string')throw bad('Pencarian tidak valid.');
- if(q?.trim()){const escaped=q.trim().slice(0,100).replace(/[.*+?^${}()|[\]\\]/g,'\\router.get('/',');filter.$or=['productName','sku','invoice'].map(k=>({[k]:{$regex:escaped,$options:'i'}}))}
+ if(q?.trim()){const escaped=q.trim().slice(0,100).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');filter.$or=['productName','sku','invoice'].map(k=>({[k]:{$regex:escaped,$options:'i'}}))}
  if(source&&source!=='all'){if(!['actual','demo'].includes(source))throw bad('Sumber tidak valid.');filter.isDemo=source==='demo'?true:{$ne:true}}
  return filter;
 }
