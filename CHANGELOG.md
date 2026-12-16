@@ -1,5 +1,11 @@
 # Changelog development
 
+## Fase 3C — Retail Workspace
+
+- Rebrand Salestra, responsive navigation, accessible confirmations, consistent tokens and layouts.
+- Report filters and pagination server-side, filtered CSV export; historical import in separate tab.
+- Browser regression with isolated CI MongoDB and screenshots at six viewport sizes.
+
 ## Fase 3B — Import histori CSV
 
 - Template, preview server-side, validasi format dan konfirmasi penyimpanan atomik.

@@ -70,6 +70,12 @@ test('replica set: auth, demo seed, stock consistency, isolation, actual XGBoost
  }
  const report=await req('/sales?limit=100',{token:bt});assert.equal(report.status,200);assert.equal(report.data.length,2);
  assert.equal(report.data.reduce((n,s)=>n+s.total,0),1423000);
+ const paged=await req('/sales/report?size=1&page=1',{token:bt});assert.equal(paged.status,200);assert.equal(paged.data.items.length,1);assert.equal(paged.data.summary.count,2);assert.equal(paged.data.summary.revenue,1423000);assert.equal(paged.data.pages,2);
+ const filteredReport=await req('/sales/report?q=Kopi&source=actual',{token:bt});assert.equal(filteredReport.data.summary.count,1);assert.equal(filteredReport.data.summary.revenue,595000);
+ assert.equal((await req('/sales/report?q=Kopi',{token})).data.items.every(x=>String(x.owner)===owner),true);
+ const filteredCsv=await req('/sales/export.csv?q=Kopi',{token:bt});assert.match(filteredCsv.data,/Kopi Susu/);assert.doesNotMatch(filteredCsv.data,/Nasi Goreng/);
+ assert.equal((await req('/sales/report?from=2026-02-30',{token:bt})).status,400);
+ assert.equal((await req('/sales/report?page=0',{token:bt})).status,400);
  const summary=await req('/analytics/summary',{token:bt});assert.equal(summary.data.revenue30d,1423000);assert.equal(summary.data.sold30d,81);
  const trend=await req('/analytics/trend?days=30',{token:bt});assert.equal(trend.status,200);assert.equal(trend.data.length,30);assert.equal(trend.data.reduce((n,s)=>n+s.units,0),81);
  const top=await req('/analytics/top-products',{token:bt});assert.equal(top.data[0].name,'Nasi Goreng Rakyat');

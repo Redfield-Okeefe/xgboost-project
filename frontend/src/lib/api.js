@@ -11,4 +11,4 @@ api.interceptors.response.use(r=>r,err=>{if(err.response?.status===401 && !Strin
 export const errorMessage = e=>e?.response?.data?.message||e?.message||'Terjadi kesalahan.';
 export const money = n=>new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(Number(n)||0);
 export const int = n=>new Intl.NumberFormat('id-ID').format(Number(n)||0);
-export const shortDate = s=>new Date(String(s).slice(0,10)+'T12:00:00').toLocaleDateString('id-ID',{day:'2-digit',month:'short',year:'numeric'});
+export const shortDate = s=>new Date(/^\d{4}-\d{2}-\d{2}$/.test(String(s))?s+'T12:00:00+07:00':s).toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta',day:'2-digit',month:'short',year:'numeric'});

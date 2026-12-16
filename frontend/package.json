@@ -3,7 +3,12 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "scripts": { "dev": "vite --host localhost", "build": "vite build", "preview": "vite preview" },
+  "scripts": {
+    "dev": "vite --host localhost",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test:e2e": "playwright test"
+  },
   "dependencies": {
     "axios": "^1.13.0",
     "lucide-react": "^0.468.0",
@@ -12,6 +17,12 @@
     "react-router-dom": "^7.9.0",
     "recharts": "^3.2.1"
   },
-  "devDependencies": { "@vitejs/plugin-react": "^5.0.4", "vite": "^7.1.11" },
-  "engines": { "node": ">=20.19" }
+  "devDependencies": {
+    "@vitejs/plugin-react": "^5.0.4",
+    "vite": "^7.1.11",
+    "@playwright/test": "^1.56.1"
+  },
+  "engines": {
+    "node": ">=20.19"
+  }
 }

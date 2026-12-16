@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import mongoose from 'mongoose';
 import { randomUUID } from 'node:crypto';
 import { transaction, conflict } from '../services/database.js';
 import { Product, Sale, DailySale } from '../models/index.js';
@@ -6,6 +7,25 @@ import { auth } from '../middleware/auth.js';
 import { wrap, positiveInteger, safeId, csvCell, dateKey } from '../services/utils.js';
 const router = Router();
 router.use(auth);
+function reportQuery(req){
+ const bad=message=>Object.assign(new Error(message),{statusCode:400});
+ const filter={owner:new mongoose.Types.ObjectId(req.userId)};
+ const {from,to,q,source}=req.query;
+ for(const d of [from,to])if(d!==undefined&&d!==''&&(typeof d!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(d)||!Number.isFinite(Date.parse(d+'T00:00:00Z'))||new Date(d+'T00:00:00Z').toISOString().slice(0,10)!==d))throw bad('Tanggal tidak valid.');
+ if(from&&to&&from>to)throw bad('Tanggal awal melebihi tanggal akhir.');
+ if(from||to){filter.soldAt={};if(from)filter.soldAt.$gte=new Date(from+'T00:00:00+07:00');if(to)filter.soldAt.$lt=new Date(new Date(to+'T00:00:00+07:00').getTime()+86400000)}
+ if(q!==undefined&&typeof q!=='string')throw bad('Pencarian tidak valid.');
+ if(q?.trim()){const escaped=q.trim().slice(0,100).replace(/[.*+?^${}()|[\]\\]/g,'\\router.get('/',');filter.$or=['productName','sku','invoice'].map(k=>({[k]:{$regex:escaped,$options:'i'}}))}
+ if(source&&source!=='all'){if(!['actual','demo'].includes(source))throw bad('Sumber tidak valid.');filter.isDemo=source==='demo'?true:{$ne:true}}
+ return filter;
+}
+router.get('/report',wrap(async(req,res)=>{
+ const filter=reportQuery(req);
+ const page=Number(req.query.page||1),size=Number(req.query.size||20);
+ if(!Number.isSafeInteger(page)||page<1||page>100000||!Number.isSafeInteger(size)||size<1||size>100)return res.status(400).json({message:'Pagination tidak valid.'});
+ const [result]=await Sale.aggregate([{$match:filter},{$facet:{items:[{$sort:{soldAt:-1,_id:-1}},{$skip:(page-1)*size},{$limit:size}],summary:[{$group:{_id:null,count:{$sum:1},revenue:{$sum:'$total'},units:{$sum:'$quantity'}}}]}}]);
+ const summary=result.summary[0]||{count:0,revenue:0,units:0};res.json({items:result.items,summary,page,size,pages:Math.max(1,Math.ceil(summary.count/size))});
+}));
 router.get('/', wrap(async (req, res) => {
   const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 50));
   const q = { owner: req.userId };
@@ -17,7 +37,9 @@ router.get('/', wrap(async (req, res) => {
   res.json(await Sale.find(q).sort({ soldAt: -1 }).limit(limit).lean());
 }));
 router.get('/export.csv', wrap(async (req, res) => {
-  const sales = await Sale.find({ owner: req.userId }).sort({ soldAt: -1 }).limit(10000).lean();
+  const filter=reportQuery(req);
+  const sales=await Sale.find(filter).sort({soldAt:-1,_id:-1}).limit(10001).lean();
+  if(sales.length>10000)return res.status(400).json({message:'Ekspor maksimal 10.000 transaksi. Persempit filter tanggal.'});
   const rows = [['Invoice','Tanggal','Produk','SKU','Jumlah','Harga Satuan','Total','Demo'], ...sales.map(x=>[x.invoice,x.soldAt.toISOString(),x.productName,x.sku,x.quantity,x.unitPrice,x.total,x.isDemo?'Ya':'Tidak'])];
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', 'attachment; filename="laporan-penjualan.csv"');
