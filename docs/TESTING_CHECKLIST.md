@@ -1,6 +1,6 @@
 # Checklist pengujian integrasi (dilakukan di Windows)
 
-Setelah Node.js, MongoDB, dan Python siap, catat hasil aktual untuk setiap skenario berikut. Jangan menandai `Lulus` sebelum benar-benar diuji.
+Baseline video prototype 9 Desember 2026 sudah mendemonstrasikan registrasi, dua produk, dua transaksi (81 unit dan Rp1.423.000), laporan, penolakan histori pendek, seed, dan prediksi. Hasil ini tidak otomatis berlaku pada main. Setelah Node.js, MongoDB Atlas, dan Python siap, catat hasil aktual untuk setiap skenario berikut. Jangan menandai `Lulus` sebelum benar-benar diuji.
 
 | No | Pengujian | Kondisi yang diharapkan | Hasil aktual | Status |
 |---|---|---|---|---|
@@ -19,11 +19,13 @@ Setelah Node.js, MongoDB, dan Python siap, catat hasil aktual untuk setiap skena
 | 13 | Reload halaman /login | Sesi berjalan sesuai token valid | Belum dijalankan | Belum diuji |
 | 14 | Akses dua akun | Data produk antar akun tidak tercampur | Belum dijalankan | Belum diuji |
 
-## Pengujian yang telah dilakukan saat paket dibuat
+## Pengujian historis saat paket prototype dibuat
 
 - `python -m pytest tests/test_forecast.py -q` → **4 passed** (menggunakan XGBRegressor asli di lingkungan pengembangan).
 - `node --check` untuk semua `.js` backend → **tidak ditemukan kesalahan sintaks**.
 - Parser TypeScript memeriksa seluruh **12 file JavaScript/JSX frontend** → **lulus pemeriksaan sintaks dasar**. Ini belum menggantikan `vite build`.
 - **Belum terverifikasi:** instalasi npm, build React/Vite, koneksi MongoDB, alur browser–API dan tampilan UI yang dirender secara nyata. Lingkungan pembuat paket tidak memiliki akses npm registry untuk memasang dependensi dan tidak memiliki MongoDB aktif.
+
+Tes regresi otomatis main mencakup skenario video dan menggunakan replica set lokal terisolasi. Hasil CI tidak membuktikan koneksi Atlas dari laptop atau alur browser aktual. Lihat LOCAL_ATLAS_REGRESSION.md.
 
 Setelah Anda menjalankan aplikasi di Windows, perbarui checklist dan BAB III (3.6) dengan hasil sebenarnya.

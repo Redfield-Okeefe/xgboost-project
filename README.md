@@ -1,6 +1,6 @@
-# ARUNIKA — Sistem Informasi Penjualan UMKM + XGBoost
+# SALESTRA — Sistem Informasi Penjualan UMKM + XGBoost
 
-**Prototype akademik berbasis React + Express.js + MongoDB + Python XGBoost Regressor.**
+**Pengembangan akademik berbasis React + Express.js + MongoDB + Python XGBoost Regressor.**
 
 > **Penting mengenai fondasi P.I.R.E.:** Arsitektur dan pemilihan teknologi mengikuti referensi publik [P.I.R.E. — Perishable Inventory Risk Engine](https://github.com/ReshDeen/perishable-inventory-risk-engine). Namun, arsip ini berisi **kode baru yang ditulis secara orisinal**, bukan ZIP/fork kode milik penulis P.I.R.E. Repository rujukan yang dapat diperiksa tidak menampilkan berkas lisensi pada halaman utama. Kami tidak menyatakan kepemilikan ataupun hak untuk mendistribusikan kode milik pemilik P.I.R.E. Baca `docs/SUMBER_DAN_LISENSI.md`.
 
@@ -13,7 +13,7 @@
 | Produk & stok | Tambah, ubah, hapus produk tanpa riwayat, SKU, harga, stok minimum, pencarian |
 | Transaksi | Catat penjualan satu produk per transaksi, validasi stok, stok otomatis berkurang |
 | Riwayat & laporan | Tabel riwayat, filter tanggal, ekspor CSV transaksi dan data historis harian |
-| Data simulasi | Tombol muat data sintetis 2023–2026, 6 jenis produk, ribuan observasi harian |
+| Data simulasi | Tombol muat data sintetis 180 hari, 6 jenis produk, 1.080 baris historis dan 14 transaksi hari ini |
 | Prediksi XGBoost | Python `XGBRegressor` dengan fitur waktu, lag, rolling average, horizon 7/14/30 hari |
 | Evaluasi model | Train/test berdasarkan urutan waktu, MAPE untuk target non-nol, MAE seluruh test |
 | Settings | Informasi akun, teknologi, dan status koneksi API |
@@ -22,28 +22,27 @@
 
 - **Node.js 20.19+ atau Node.js 22 LTS** beserta npm.
 - **Python 3.12** direkomendasikan (Python 3.13 juga dapat digunakan apabila dependensi kompatibel).
-- **MongoDB**: instalasi lokal atau Docker Desktop (lihat opsi di bawah).
-- VS Code, terminal PowerShell, dan koneksi internet **untuk pertama kali memasang dependensi**.
+- **MongoDB Atlas**: cluster `salestra-cluster`, database `salestra_dev`. Docker hanya diperlukan untuk pengujian regresi terisolasi.
+- VS Code, terminal PowerShell, dan koneksi internet untuk memasang dependensi dan mengakses Atlas.
 
 > Instalasi Python XGBoost di Windows mungkin memerlukan Microsoft Visual C++ Redistributable. Lihat dokumentasi XGBoost resmi: https://xgboost.readthedocs.io/en/stable/install.html
 
 ## Instalasi langkah demi langkah (PowerShell)
 
-### 1. Ekstrak arsip
-
-Ekstrak `UMKM-Sales-XGBoost.zip` ke folder kerja, misalnya `D:\Project\UMKM-Sales-XGBoost`. Kemudian buka folder tersebut melalui **VS Code → File → Open Folder**.
-
-### 2. Jalankan MongoDB
-
-**Opsi A — MongoDB Community Server lokal:** pastikan service MongoDB berjalan dengan alamat default `mongodb://127.0.0.1:27017`.
-
-**Opsi B — Docker Desktop:** jalankan di terminal folder project:
+### 1. Clone atau pull repository
 
 ```powershell
-docker compose up -d
+git switch main
+git pull --ff-only origin main
 ```
 
-Hanya gunakan satu opsi, bukan keduanya bersamaan. Docker Compose menggunakan port lokal `27017` dan volume penyimpanan untuk database.
+Untuk checkout baru, gunakan `git clone https://github.com/Redfield-Okeefe/xgboost-project.git`. Buka root repository di VS Code. Jangan merge branch prototype ke main.
+
+### 2. Gunakan MongoDB Atlas
+
+Cluster `salestra-cluster`, database `salestra_dev`. Database user `salestra_app` memiliki role readWrite pada database tersebut. Tambahkan IP publik jaringan laptop ke Atlas Network Access bila belum tersedia. Jangan membuka akses 0.0.0.0/0. Gunakan password database yang sudah dibuat dan URL-encode karakter khusus. Jangan commit file .env.
+
+Panduan singkat dan script setup: [Local development & regression](docs/LOCAL_ATLAS_REGRESSION.md).
 
 ### 3. Siapkan Python untuk XGBoost
 
@@ -64,10 +63,10 @@ Masih dalam folder `backend`:
 
 ```powershell
 npm install
-Copy-Item .env.example .env
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-Buka file `backend/.env`, **ganti `JWT_SECRET`** menjadi teks acak rahasia minimal 32 karakter. Pastikan variabel `PYTHON_BIN` menunjuk ke virtual environment Python yang benar. Pada Windows, Anda dapat mengisinya sebagai:
+Buka file `backend/.env`, isi `MONGO_URI` dengan URI Atlas yang benar dan `MONGO_DB_NAME=salestra_dev`, lalu **ganti `JWT_SECRET`** menjadi teks acak rahasia minimal 32 karakter. Pastikan variabel `PYTHON_BIN` menunjuk ke virtual environment Python yang benar. Pada Windows, Anda dapat mengisinya sebagai:
 
 ```env
 PYTHON_BIN=.venv/Scripts/python.exe
@@ -182,7 +181,7 @@ Lihat `docs/TESTING_CHECKLIST.md` untuk daftar pengujian integrasi yang harus di
 
 1. **Belum dilakukan uji end-to-end dengan MongoDB dan browser pada mesin pengembang saat paket dibuat**; pengujian Python XGBoost dan pemeriksaan sintaks JavaScript backend telah dilakukan. Setelah menginstal dependensi, jalankan checklist pengujian pada perangkat Anda.
 2. Transaksi dibatasi ke **satu produk per invoice** agar proses belajar lebih sederhana.
-3. Pembaruan stok dan penyimpanan transaksi memakai strategi kompensasi dasar, **belum menggunakan transaksi ACID lintas dokumen MongoDB**. Aplikasi riset/prototype, bukan software kasir siap produksi.
+3. Pembaruan stok, transaksi dan agregasi harian memakai transaksi ACID MongoDB pada replica set atau sharded cluster. Aplikasi riset/prototype, bukan software kasir siap produksi.
 4. JWT disimpan di localStorage untuk kesederhanaan pengembangan. Sistem produksi sebaiknya memakai strategi sesi yang lebih ketat, perlindungan XSS, audit, backup, dan izin berbasis peran.
 5. Mode seed demo (`DEMO_MODE=true`) **hanya untuk lingkungan development**. Ubah menjadi `false` jika dipublikasikan.
 6. Tidak ada integrasi pembayaran, pajak, pengadaan stok otomatis, atau multi-cabang.

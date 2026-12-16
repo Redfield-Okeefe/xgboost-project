@@ -4,6 +4,7 @@ import {createApp} from './app.js';
 import {connectDatabase} from './services/database.js';
 import {checkPython} from './services/python.js';
 const port=Number(process.env.PORT||5000);
+const host=process.env.NODE_ENV==='production'?'0.0.0.0':'127.0.0.1';
 let stage='configuration';
 try{
  const app=createApp({pythonReady:true});
@@ -11,10 +12,11 @@ try{
  await checkPython();
  console.log('[startup] Python/XGBoost ready');
  stage='database';
+ if(process.env.MONGO_URI?.includes('<PASSWORD_URL_ENCODED>'))throw new Error('Isi password database pada .env lokal.');
  await connectDatabase(process.env.MONGO_URI);
  console.log('[startup] MongoDB ready');
  stage='listen';
- const server=app.listen(port,'0.0.0.0',()=>console.log('Arunika API ready on port '+port));
+ const server=app.listen(port,host,()=>console.log('Salestra API ready on '+host+':'+port));
  server.on('error',async()=>{console.error('Server gagal membuka port.');await mongoose.disconnect();process.exit(1);});
  for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>{
   const deadline=setTimeout(()=>process.exit(1),10000);deadline.unref();

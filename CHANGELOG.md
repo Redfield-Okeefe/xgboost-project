@@ -1,5 +1,13 @@
 # Changelog development
 
+## Local + Atlas regression — 16 Desember 2026
+
+- Mengarahkan setup Windows ke cluster Atlas Salestra dan database salestra_dev.
+- Menambahkan script setup lokal yang mempertahankan .env serta smoke check read-only.
+- Backend development mendengarkan loopback; production container tetap 0.0.0.0.
+- Menambah regresi API sesuai baseline video, laporan, ekspor dan isolasi akun; database tes wajib lokal.
+- Deployment cloud ditunda; prototype tidak diubah.
+
 ## 1.0.0 — Draf pertama (5 November 2026)
 
 - Membuat implementasi orisinal mengikuti arsitektur teknologi P.I.R.E.

@@ -11,7 +11,9 @@ test('replica set: auth, demo seed, stock consistency, isolation, actual XGBoost
  const uri=process.env.TEST_MONGO_URI;
  assert.ok(uri,'TEST_MONGO_URI is required; use isolated replica set');
  // Always use an isolated temporary database. Never drop an existing named database.
- const dbName='arunika_test_'+randomUUID().replaceAll('-','');
+ // CI regression uses a local disposable replica set only, never an Atlas URI.
+ assert.match(uri,/^mongodb:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?(?:[/?]|$)/,'TEST_MONGO_URI must point to the local test replica set');
+ const dbName='salestra_test_'+randomUUID().replaceAll('-','');
  process.env.JWT_SECRET='ci-only-secret-not-for-production-1234567890';
  process.env.DEMO_MODE='true';
  await mongoose.connect(uri,{dbName,serverSelectionTimeoutMS:10000});
@@ -24,14 +26,19 @@ test('replica set: auth, demo seed, stock consistency, isolation, actual XGBoost
  const base='http://127.0.0.1:'+server.address().port+'/api';
  async function req(path,{method='GET',token,body}={}){
   const response=await fetch(base+path,{method,headers:{...(token?{Authorization:'Bearer '+token}:{}),...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
-  return {status:response.status,data:await response.json()};
+  const type=response.headers.get('content-type')||'';
+  return {status:response.status,type,data:type.includes('application/json')?await response.json():await response.text()};
  }
+ assert.equal((await req('/health/live')).status,200);
+ assert.equal((await req('/products')).status,401);
  const health=await req('/health');assert.equal(health.status,200);assert.equal(health.data.python,'ready');
  const a={name:'Owner A',email:'a@example.test',password:'Test-only-123!'};
  const registered=await req('/auth/register',{method:'POST',body:a});assert.equal(registered.status,201);const token=registered.data.token,owner=registered.data.user.id;
  assert.equal((await req('/auth/register',{method:'POST',body:a})).status,409);
  assert.equal((await req('/auth/login',{method:'POST',body:{email:a.email,password:'wrong'}})).status,401);
  assert.equal((await req('/auth/login',{method:'POST',body:a})).status,200);
+ assert.equal((await req('/auth/me',{token})).data.user.id,owner);
+ const empty=await req('/analytics/summary',{token});assert.equal(empty.status,200);assert.equal(empty.data.products,0);assert.equal(empty.data.revenue30d,0);
  const seed=await Promise.all([req('/demo/seed',{method:'POST',token}),req('/demo/seed',{method:'POST',token})]);
  assert.deepEqual(seed.map(x=>x.status).sort(),[201,409]);
  assert.equal(await Product.countDocuments({owner}),6);assert.equal(await Sale.countDocuments({owner}),14);assert.equal(await DailySale.countDocuments({owner}),1086);
@@ -51,9 +58,32 @@ test('replica set: auth, demo seed, stock consistency, isolation, actual XGBoost
  assert.equal((await Product.findById(productId)).stock,4);assert.equal(await Sale.countDocuments({owner,product:productId}),1);
  const b=await req('/auth/register',{method:'POST',body:{name:'Owner B',email:'b@example.test',password:'Test-only-456!'}});
  assert.equal(b.status,201);assert.equal((await req('/products',{token:b.data.token})).data.length,0);
+ const bt=b.data.token;
+ // Video baseline: two products, two sales, exact totals, stock and reports.
+ const p1=await req('/products',{method:'POST',token:bt,body:{name:'Kopi Susu',sku:'KOPI-001',category:'Minuman',price:17000,stock:100,minStock:10}});
+ const p2=await req('/products',{method:'POST',token:bt,body:{name:'Nasi Goreng Rakyat',sku:'NASI-001',category:'Makanan',price:18000,stock:100,minStock:10}});
+ assert.equal(p1.status,201);assert.equal(p2.status,201);
+ assert.equal((await req('/products/'+p1.data._id,{method:'PATCH',token:bt,body:{minStock:15}})).data.minStock,15);
+ for(const [p,quantity,total,stock] of [[p1,35,595000,65],[p2,46,828000,54]]){
+  const s=await req('/sales',{method:'POST',token:bt,body:{productId:p.data._id,quantity}});
+  assert.equal(s.status,201);assert.equal(s.data.sale.total,total);assert.equal(s.data.stock,stock);
+ }
+ const report=await req('/sales?limit=100',{token:bt});assert.equal(report.status,200);assert.equal(report.data.length,2);
+ assert.equal(report.data.reduce((n,s)=>n+s.total,0),1423000);
+ const summary=await req('/analytics/summary',{token:bt});assert.equal(summary.data.revenue30d,1423000);assert.equal(summary.data.sold30d,81);
+ const trend=await req('/analytics/trend?days=30',{token:bt});assert.equal(trend.status,200);assert.equal(trend.data.length,30);assert.equal(trend.data.reduce((n,s)=>n+s.units,0),81);
+ const top=await req('/analytics/top-products',{token:bt});assert.equal(top.data[0].name,'Nasi Goreng Rakyat');
+ for(const endpoint of ['/sales/export.csv','/analytics/daily.csv']){
+  const csv=await req(endpoint,{token:bt});assert.equal(csv.status,200);assert.match(csv.type,/text\/csv/);assert.match(csv.data,/Kopi Susu/);assert.match(csv.data,/Nasi Goreng Rakyat/);
+ }
+ assert.equal((await req('/products/'+p1.data._id,{method:'PATCH',token,body:{stock:1}})).status,404);
+ assert.equal((await req('/demo/seed',{method:'POST',token:bt})).status,409);
+ assert.equal((await req('/forecast/train',{method:'POST',token:bt,body:{productId:p1.data._id,horizon:7}})).status,422);
  assert.equal((await req('/sales',{method:'POST',token:b.data.token,body:{productId,quantity:1}})).status,409);
  assert.equal((await req('/forecast/train',{method:'POST',token,body:{productId,horizon:7}})).status,422);
  const demo=await Product.findOne({owner,isDemo:true});
  const prediction=await req('/forecast/train',{method:'POST',token,body:{productId:String(demo._id),horizon:7}});
  assert.equal(prediction.status,200,JSON.stringify(prediction.data));assert.equal(prediction.data.predictions.length,7);assert.ok(Number.isFinite(prediction.data.metrics.mae));
+ const latest=await req('/forecast/latest?productId='+demo._id,{token});assert.equal(latest.status,200);assert.equal(latest.data._id,prediction.data._id);
+ assert.equal((await req('/forecast/latest?productId='+demo._id,{token:bt})).data,null);
 });
