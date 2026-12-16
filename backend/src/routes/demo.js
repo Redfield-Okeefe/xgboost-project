@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { auth } from '../middleware/auth.js';
-import { Product, Sale, DailySale, ForecastRun } from '../models/index.js';
+import { Product, Sale, DailySale, User } from '../models/index.js';
+import { transaction, conflict } from '../services/database.js';
 import { wrap, dateKey } from '../services/utils.js';
 const router=Router();router.use(auth);
 const catalog=[
@@ -15,23 +16,33 @@ function random(seed){const x=Math.sin(seed*78.233+12.345)*43758.5453;return x-M
 router.get('/status',wrap(async(req,res)=>res.json({enabled:process.env.DEMO_MODE==='true',seeded:!!await Product.exists({owner:req.userId,isDemo:true})})));
 router.post('/seed',wrap(async(req,res)=>{
  if(process.env.DEMO_MODE!=='true')return res.status(403).json({message:'Mode data demo dinonaktifkan.'});
- if(await Product.exists({owner:req.userId}))return res.status(409).json({message:'Data produk sudah ada. Seed hanya untuk akun yang masih kosong.'});
- const items=await Product.insertMany(catalog.map(({baseline,...p})=>({ ...p,owner:req.userId,isDemo:true })),{ordered:true});
- try{
-  const bulk=[];const start=Date.UTC(2023,0,1),end=Date.UTC(2026,9,31);
-  for(let t=start;t<=end;t+=86400000){const dt=new Date(t),day=dt.getUTCDay(),month=dt.getUTCMonth(),date=dateKey(dt);
-   items.forEach((p,i)=>{const ref=catalog[i].baseline;const season=1+0.18*Math.sin(2*Math.PI*(month+1)/12+i);const weekend=(day===0||day===6)?1.22:1;const growth=1+(dt.getUTCFullYear()-2023)*.04;const noise=.68+random((t/86400000)*7+i*11)*.66;const special=(dt.getUTCDate()===1||dt.getUTCDate()===15)?1.18:1;
-    const qty=Math.max(0,Math.round(ref*season*weekend*growth*noise*special));
+ const result=await transaction(async session=>{
+  // Serialize seed requests for an account by locking its user document.
+  await User.updateOne({_id:req.userId},{$set:{updatedAt:new Date()}},{session});
+  if(await Product.exists({owner:req.userId}).session(session))throw conflict('Data produk sudah ada. Seed hanya untuk akun yang masih kosong.');
+  const items=await Product.insertMany(catalog.map(({baseline,...p})=>({...p,owner:req.userId,isDemo:true})),{session});
+  const today=dateKey(new Date()),end=Date.parse(today+'T00:00:00Z')-86400000,start=end-179*86400000;
+  const bulk=[];
+  for(let t=start;t<=end;t+=86400000){
+   const dt=new Date(t),day=dt.getUTCDay(),month=dt.getUTCMonth(),date=dt.toISOString().slice(0,10);
+   items.forEach((p,i)=>{
+    const season=1+0.18*Math.sin(2*Math.PI*(month+1)/12+i),weekend=day===0||day===6?1.22:1,noise=.68+random(t/86400000*7+i*11)*.66;
+    const qty=Math.max(0,Math.round(catalog[i].baseline*season*weekend*(1+.12*(t-start)/(end-start))*noise));
     bulk.push({owner:req.userId,product:p._id,date,quantity:qty,revenue:qty*p.price,isDemo:true});
    });
   }
-  for(let i=0;i<bulk.length;i+=1000)await DailySale.insertMany(bulk.slice(i,i+1000),{ordered:false});
-  const now=new Date();const recent=[];
-  for(let i=0;i<14;i++){const p=items[i%items.length],qty=1+i%4,dt=new Date(now.getTime()-(i%5)*86400000);recent.push({owner:req.userId,product:p._id,productName:p.name,sku:p.sku,quantity:qty,unitPrice:p.price,total:p.price*qty,soldAt:dt,invoice:`DEMO-${String(i+1).padStart(4,'0')}`,isDemo:true});}
-  await Sale.insertMany(recent);
-  const add=new Map();for(const s of recent){const key=String(s.product)+'|'+dateKey(s.soldAt);const x=add.get(key)||{owner:req.userId,product:s.product,date:dateKey(s.soldAt),quantity:0,revenue:0,isDemo:true};x.quantity+=s.quantity;x.revenue+=s.total;add.set(key,x);}
-  for(const row of add.values())await DailySale.updateOne({owner:row.owner,product:row.product,date:row.date},{ $inc:{quantity:row.quantity,revenue:row.revenue},$setOnInsert:{isDemo:true} },{upsert:true});
-  res.status(201).json({message:'Dataset sintetis 2023–2026 berhasil dibuat.',products:items.length,dailyRows:bulk.length,transactions:recent.length});
- }catch(e){await Promise.all([Product.deleteMany({owner:req.userId,isDemo:true}),DailySale.deleteMany({owner:req.userId,isDemo:true}),Sale.deleteMany({owner:req.userId,isDemo:true}),ForecastRun.deleteMany({owner:req.userId})]);throw e;}
+  await DailySale.insertMany(bulk,{session,ordered:true});
+  // A sample of today's transactions, separate from the 180 complete historical days.
+  const now=new Date(),recent=[];
+  for(let i=0;i<14;i++){const p=items[i%items.length],qty=1+i%4;recent.push({owner:req.userId,product:p._id,productName:p.name,sku:p.sku,quantity:qty,unitPrice:p.price,total:p.price*qty,soldAt:now,invoice:'DEMO-'+String(i+1).padStart(4,'0'),isDemo:true});}
+  await Sale.insertMany(recent,{session});
+  for(const p of items){
+   const rows=recent.filter(s=>String(s.product)===String(p._id)),qty=rows.reduce((n,s)=>n+s.quantity,0),revenue=rows.reduce((n,s)=>n+s.total,0);
+   await Product.updateOne({_id:p._id,owner:req.userId},{$inc:{stock:-qty}},{session});
+   await DailySale.create([{owner:req.userId,product:p._id,date:today,quantity:qty,revenue,isDemo:true}],{session});
+  }
+  return {message:'Dataset sintetis 180 hari berhasil dibuat.',products:items.length,dailyRows:bulk.length,transactions:recent.length,from:new Date(start).toISOString().slice(0,10),to:new Date(end).toISOString().slice(0,10)};
+ });
+ res.status(201).json(result);
 }));
 export default router;

@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { transaction, conflict } from '../services/database.js';
 import { Product, Sale, DailySale } from '../models/index.js';
 import { auth } from '../middleware/auth.js';
 import { wrap, money, safeId } from '../services/utils.js';
@@ -37,8 +38,12 @@ router.patch('/:id', wrap(async (req, res) => {
 router.delete('/:id', wrap(async (req, res) => {
   if (!safeId(req.params.id)) return res.status(400).json({ message: 'ID produk tidak valid.' });
   const filter = { product: req.params.id, owner: req.userId };
-  if ((await Sale.exists(filter)) || (await DailySale.exists(filter))) return res.status(409).json({ message: 'Produk dengan riwayat penjualan tidak boleh dihapus.' });
-  const item = await Product.findOneAndDelete({ _id: req.params.id, owner: req.userId });
+  const item=await transaction(async session=>{
+    // Delete first inside the transaction: concurrent sales update the same product.
+    const deleted=await Product.findOneAndDelete({_id:req.params.id,owner:req.userId},{session});
+    if(deleted&&((await Sale.exists(filter).session(session))||(await DailySale.exists(filter).session(session))))throw conflict('Produk dengan riwayat penjualan tidak boleh dihapus.');
+    return deleted;
+  });
   if (!item) return res.status(404).json({ message: 'Produk tidak ditemukan.' });
   res.json({ message: 'Produk dihapus.' });
 }));
