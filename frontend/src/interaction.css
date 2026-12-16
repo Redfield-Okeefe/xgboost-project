@@ -24,3 +24,18 @@
 @media(max-width:1023px){.sidebar-shade{display:block;position:fixed;inset:0;background:#18251f70;z-index:39;opacity:0;visibility:hidden;pointer-events:none;transition:opacity var(--motion-normal),visibility var(--motion-normal)}.sidebar-shade.show{opacity:1;visibility:visible;pointer-events:auto}}
 @media(max-width:767px){.salestra-dialog{width:calc(100vw - 24px);max-height:calc(100dvh - 24px);padding:18px}.salestra-dialog .modal-actions .btn{flex:1 1 120px}.field input,.field select{font-size:16px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}.salestra-dialog::backdrop{animation:none!important}}
+
+/* Registration overlay uses the shared native dialog, not a second page. */
+.register-popup{min-width:0}
+.register-intro,.register-footer{font-size:13px;color:var(--muted);line-height:1.6;margin:0 0 20px}
+.register-form{display:grid;gap:16px}
+.register-form .field{min-width:0}
+.register-form .field input{height:48px;font-size:16px}
+.register-form .input-password{position:relative;min-width:0}
+.register-form .input-password input{padding-right:52px}
+.register-form .input-password button,.auth-card .input-password button{position:absolute;right:3px;top:50%;transform:translateY(-50%);min-width:44px;min-height:44px;display:grid;place-items:center;border:0;background:transparent;color:var(--muted)}
+.register-actions{display:grid;gap:8px;margin-top:4px}
+.register-actions .btn{width:100%;min-height:46px;justify-content:center}
+.register-footer{margin:16px 0 0;text-align:center;font-size:12px}
+.auth-card .notice{align-items:flex-start}
+@media(max-width:767px){.register-form{gap:12px}.register-intro{margin-bottom:14px}.register-footer{margin-top:12px}}

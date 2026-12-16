@@ -1,5 +1,12 @@
 # Changelog development
 
+## Auth interaction refinement
+
+- Registration opens in a responsive native dialog over the login page.
+- Registration validates password confirmation and never stores the registration response token.
+- Success returns to login with email prefilled and password cleared; explicit login is required.
+- Browser regression covers cancel, validation, registration without session, and subsequent login across six viewports.
+
 ## Fase 4A — Interaction polish & final regression
 
 - Lightweight CSS motion, skeleton dashboard, native accessible dialog, logout confirmation and unsaved product edits.
