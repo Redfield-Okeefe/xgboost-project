@@ -9,7 +9,13 @@ test('responsive workspace and actual API workflow',async({page},info)=>{
  const registration=page.getByRole('dialog',{name:'Buat akun baru'});
  await expect(registration).toBeVisible();
  await expect(registration.getByLabel('Nama lengkap')).toBeFocused();
- await registration.getByRole('button',{name:'Kembali ke login'}).click();
+ await expect(registration).toHaveCSS('background-color','rgb(255, 255, 255)');
+ const returnLink=registration.getByRole('button',{name:'Kembali ke login'});
+ await expect(returnLink).toHaveCSS('text-decoration-line','none');
+ await expect(returnLink).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+ await expect(returnLink).toHaveCSS('border-top-width','0px');
+ await expect(registration.getByLabel('Nama lengkap')).toHaveCSS('background-color','rgb(255, 255, 255)');
+ await returnLink.click();
  await expect(registration).toHaveCount(0);await expect(openRegister).toBeFocused();
  await openRegister.click();
  await registration.getByRole('button',{name:'Daftar sekarang',exact:true}).click();

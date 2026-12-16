@@ -31,7 +31,7 @@ function Registration({initialEmail,onClose,onSuccess,restoreFocus}){
   }catch(err){setError(errorMessage(err)+(!err.response?' Jika akun sudah dibuat, coba masuk dengan email tersebut.':''))}
   finally{lock.current=false;setBusy(false)}
  }
- return <Modal title="Buat akun baru" busy={busy} onClose={()=>{if(!lock.current)onClose()}} restoreFocus={restoreFocus}>
+ return <Modal className="registration-dialog" title="Buat akun baru" busy={busy} onClose={()=>{if(!lock.current)onClose()}} restoreFocus={restoreFocus}>
  <div className="register-popup"><p className="register-intro">Daftar untuk mulai mengelola penjualan dan persediaan usaha Anda.</p>
  {error&&<Notice type="error" onClose={()=>setError('')}>{error}</Notice>}
  <form className="register-form" noValidate onSubmit={submit}>
@@ -39,7 +39,7 @@ function Registration({initialEmail,onClose,onSuccess,restoreFocus}){
  <AuthField prefix="register" name="email" label="Alamat email" error={errors.email}><input id="register-email" aria-label="Alamat email" aria-invalid={!!errors.email} aria-describedby={errors.email?'register-email-error':undefined} disabled={busy} type="email" autoComplete="email" placeholder="nama@email.com" value={form.email} onChange={e=>change('email',e.target.value)} required/></AuthField>
  <PasswordInput prefix="register" value={form.password} onChange={v=>change('password',v)} error={errors.password} busy={busy} registration/>
  <PasswordInput prefix="register" name="confirmPassword" label="Konfirmasi password" value={form.confirmPassword} onChange={v=>change('confirmPassword',v)} error={errors.confirmPassword} busy={busy} registration/>
- <div className="register-actions"><button type="submit" className="btn btn-primary auth-submit" disabled={busy||!apiConfigured}>{busy?<><LoaderCircle size={17} className="spin"/>Mendaftarkan akun...</>:<>Daftar sekarang<ArrowRight size={18}/></>}</button><button type="button" className="btn btn-outline" disabled={busy} onClick={()=>{if(!lock.current)onClose()}}>Kembali ke login</button></div>
+ <div className="register-actions"><button type="submit" className="btn btn-primary auth-submit" disabled={busy||!apiConfigured}>{busy?<><LoaderCircle size={17} className="spin"/>Mendaftarkan akun...</>:<>Daftar sekarang<ArrowRight size={18}/></>}</button><button type="button" className="register-return-link" disabled={busy} onClick={()=>{if(!lock.current)onClose()}}>Kembali ke login</button></div>
  </form><p className="register-footer">Setelah pendaftaran berhasil, masuk menggunakan email dan password Anda.</p></div></Modal>
 }
 

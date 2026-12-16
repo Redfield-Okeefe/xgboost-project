@@ -39,3 +39,12 @@
 .register-footer{margin:16px 0 0;text-align:center;font-size:12px}
 .auth-card .notice{align-items:flex-start}
 @media(max-width:767px){.register-form{gap:12px}.register-intro{margin-bottom:14px}.register-footer{margin-top:12px}}
+
+/* White registration surface; return action has link styling without decoration. */
+.registration-dialog,.registration-dialog .modal-top,.registration-dialog .register-popup,.registration-dialog .register-form,.registration-dialog .register-actions{background:#fff}
+.registration-dialog .field input{background:#fff}
+.registration-dialog .field input[aria-invalid=true]{background:#fff;border-color:#B42318}
+.registration-dialog .register-return-link{appearance:none;display:block;justify-self:center;min-height:44px;padding:8px 12px;border:0;background:transparent;box-shadow:none;color:var(--brand);font:inherit;font-weight:600;text-decoration:none;cursor:pointer}
+.registration-dialog .register-return-link:hover:not(:disabled){color:var(--brand-hover);text-decoration:none;background:transparent}
+.registration-dialog .register-return-link:focus-visible{outline:2px solid var(--brand);outline-offset:2px;border-radius:4px}
+.registration-dialog .register-return-link:disabled{cursor:not-allowed}
