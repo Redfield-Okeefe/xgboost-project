@@ -102,7 +102,10 @@ test('responsive workspace and actual API workflow',async({page},info)=>{
  await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Simpan histori'}).click();
  await expect(page.getByText(/100 baris disimpan/)).toBeVisible();
  await nav('Prediksi');await page.getByRole('button',{name:'Latih & Prediksi'}).click();
- await expect(page.getByRole('heading',{name:'Evaluasi prediksi 7 hari'})).toBeVisible({timeout:60000});await noOverflow();
+ await expect(page.getByRole('heading',{name:'Evaluasi prediksi 7 hari'})).toBeVisible({timeout:90000});
+ await expect(page.getByRole('heading',{name:'Pemilihan model'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Perkiraan kebutuhan stok'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Fitur yang digunakan model'})).toBeVisible();await noOverflow();
  await page.screenshot({path:info.outputPath('forecast.png'),fullPage:true});
  await nav('Ringkasan');await expect(page.getByText('Pendapatan 30 Hari')).toBeVisible();await noOverflow();await page.screenshot({path:info.outputPath('dashboard-populated.png'),fullPage:true});
  await page.getByRole('link',{name:'Pengaturan akun'}).click();await expect(page.getByRole('heading',{name:'Pengaturan',exact:true})).toBeVisible();await noOverflow();await page.screenshot({path:info.outputPath('settings.png'),fullPage:true});

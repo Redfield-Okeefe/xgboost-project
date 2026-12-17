@@ -53,18 +53,41 @@ router.post('/seed',wrap(async(req,res)=>{
 }));
 router.post('/seed-90',wrap(async(req,res)=>{
  if(process.env.DEMO_MODE!=='true')return res.status(403).json({message:'Mode data demo dinonaktifkan.'});
+ const days=Number(req.body?.days??90);
+ if(![90,180,365].includes(days))return res.status(400).json({message:'Pilih periode 90, 180 atau 365 hari.'});
  const result=await transaction(async session=>{
   await User.updateOne({_id:req.userId},{$set:{updatedAt:new Date()}},{session});
-  if(await Product.exists({owner:req.userId,demoBatch:DEMO_BATCH}).session(session))throw conflict('Dataset simulasi 90 hari sudah dimuat.');
-  const existing=await Product.find({owner:req.userId}).select('name sku').session(session).lean();
-  const names=new Set(existing.map(p=>productNameKey(p.name))),skus=new Set(existing.map(p=>p.sku));
-  const available=demoCatalog90.filter(p=>!names.has(productNameKey(p.name))&&!skus.has(p.sku));
-  if(!available.length)throw conflict('Seluruh nama atau SKU simulasi sudah digunakan. Tidak ada data yang diubah.');
-  const items=await Product.insertMany(available.map(({baseline,...p})=>({...p,nameKey:productNameKey(p.name),owner:req.userId,isDemo:true,demoBatch:DEMO_BATCH})),{session});
-  const {daily,sales,from,to}=makeDemo90History(items,dateKey(new Date()),req.userId);
+  const existingBatch=await Product.find({owner:req.userId,demoBatch:DEMO_BATCH,isDemo:true}).session(session).lean();
+  let items=existingBatch,skipped=0;
+  if(!items.length){
+   const existing=await Product.find({owner:req.userId}).select('name sku').session(session).lean();
+   const names=new Set(existing.map(p=>productNameKey(p.name))),skus=new Set(existing.map(p=>p.sku));
+   const available=demoCatalog90.filter(p=>!names.has(productNameKey(p.name))&&!skus.has(p.sku));
+   if(!available.length)throw conflict('Seluruh nama atau SKU simulasi sudah digunakan. Tidak ada data yang diubah.');
+   items=await Product.insertMany(available.map(({baseline,...p})=>({...p,nameKey:productNameKey(p.name),owner:req.userId,isDemo:true,demoBatch:DEMO_BATCH})),{session});
+   skipped=demoCatalog90.length-items.length;
+  }else if(days===90)throw conflict('Dataset simulasi 90 hari sudah dimuat.');
+  let daily=[],sales=[];
+  if(!existingBatch.length){
+   ({daily,sales}=makeDemo90History(items,dateKey(new Date()),req.userId,days));
+  }else{
+   // Extend backwards from the existing dataset; never overwrite or invent missing actual days.
+   const today=dateKey(new Date());
+   for(const p of items){
+    if(!demoCatalog90.some(c=>c.sku===p.sku))continue;
+    const rows=await DailySale.find({owner:req.userId,product:p._id,date:{$lt:today}}).sort({date:1}).select('date isDemo -_id').session(session).lean();
+    if(!rows.length||rows.some(r=>!r.isDemo))continue;
+    const anchor=new Date(Date.parse(rows.at(-1).date)+86400000).toISOString().slice(0,10);
+    const batch=makeDemo90History([p],anchor,req.userId,days);
+    daily.push(...batch.daily.filter(r=>r.date<rows[0].date));
+    sales.push(...batch.sales.filter(r=>dateKey(r.soldAt)<rows[0].date));
+   }
+  }
+  if(!daily.length)throw conflict('Tidak ada histori tambahan untuk periode ini. Data lama tidak diubah.');
   await DailySale.insertMany(daily,{session,ordered:true});
-  await Sale.insertMany(sales,{session,ordered:true});
-  return {products:items.length,dailyRows:daily.length,transactions:sales.length,skipped:demoCatalog90.length-items.length,from,to};
+  if(sales.length)await Sale.insertMany(sales,{session,ordered:true});
+  const dates=daily.map(r=>r.date).sort();
+  return {products:existingBatch.length?0:items.length,dailyRows:daily.length,transactions:sales.length,skipped,from:dates[0],to:dates.at(-1),days};
  });
  res.status(201).json(result);
 }));

@@ -143,3 +143,22 @@ test('report controls, calendar, tab transition and invoice presentation',async(
  await page.getByRole('option',{name:'Makanan'}).click();
  await expect(page.getByRole('combobox',{name:'Kategori'})).toContainText('Makanan');
 });
+
+test('forecast experiment, horizon comparison and inventory are responsive',async({page})=>{
+ await setup(page);
+ const now=new Date(),today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
+ const previous=new Date(Date.parse(today)-86400000).toISOString().slice(0,10);
+ const metric={mae:2,mape:10,rmse:2.5,wape:9,testCount:14,excludedZeros:0};
+ const candidate=(id,mae)=>({id,mae,parameters:{n_estimators:100,max_depth:3,learning_rate:.06}});
+ const result={productName:product.name,horizon:7,lastDataDate:previous,trainedRows:180,dataSource:'Simulasi',history:[{date:previous,quantity:10}],predictions:Array.from({length:7},(_,i)=>({date:new Date(Date.parse(today)+i*86400000).toISOString().slice(0,10),quantity:10})),metrics:{...metric,elapsedSeconds:2,dataQuality:{days:180,zeroDays:3,from:'2026-01-01',to:previous},featureImportance:[{feature:'lag7',gainPercent:100}],experiment:{selected:'regularized',alternative:'regularized',folds:2,validationHorizon:7,trainingEnd:'2026-05-01',holdoutStart:'2026-05-02',candidates:[candidate('original',3),candidate('regularized',2),candidate('extended',4)]},horizonBacktest:{available:true,horizon:7,blocks:2,unusedDays:0,xgboost:metric,original:metric,alternative:metric,baseline:metric}}};
+ await page.route('**/api/forecast/latest?**',route=>route.fulfill({json:result,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'authorization,content-type'}}));
+ const trigger=page.getByRole('button',{name:'Buka menu'});if(await trigger.isVisible())await trigger.click();
+ await page.getByRole('navigation',{name:'Menu utama'}).getByRole('link',{name:'Prediksi',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Pemilihan model'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Evaluasi prediksi 7 hari'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Fitur yang digunakan model'})).toBeVisible();
+ await expect(page.getByText('55 unit',{exact:true})).toBeVisible();
+ await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ await page.getByRole('button',{name:'Aktifkan mode malam'}).click();
+ await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
+});

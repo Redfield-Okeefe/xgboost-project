@@ -32,3 +32,13 @@ test('invoice aliases retain legacy references and match the full immutable ID',
  assert.ok(invoiceSearchClause('INV-','INV-').$expr);
  assert.equal(invoiceSearchClause('Nasi Goreng','Nasi Goreng'),null);
 });
+
+test('extended simulation is contiguous and explicit zero days have no invoices',()=>{
+ const products=demoCatalog90.map((p,i)=>({...p,_id:String(i)}));
+ const {daily,sales,from,to}=makeDemo90History(products,'2026-12-17','owner',365);
+ assert.equal(daily.length,3650);
+ assert.equal(from,'2025-12-17');assert.equal(to,'2026-12-16');
+ assert.ok(daily.some(d=>d.quantity===0));
+ const totals=new Map(sales.map(s=>[s.product+':'+s.soldAt.toISOString().slice(0,10),s.quantity]));
+ for(const d of daily)assert.equal(totals.get(d.product+':'+d.date)||0,d.quantity);
+});

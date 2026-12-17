@@ -33,17 +33,16 @@ def test_real_xgboost_train_and_forecast():
     assert r['predictions'][0]['date'] == '2025-09-08'
 
 
-def test_missing_dates_and_zero_actual_are_handled():
+def test_missing_dates_rejected_and_explicit_zero_supported():
     rows = make_rows(200)
-    rows = [r for i,r in enumerate(rows) if i % 19 != 0 or i == 0]
-    rows[45]['quantity'] = 0
+    rows[185]['quantity'] = 0
+    p = call(rows[:45] + rows[46:], 14)
+    assert p.returncode != 0
+    assert 'tanggal' in p.stderr
     p = call(rows, 14)
     assert p.returncode == 0, p.stderr
     r = json.loads(p.stdout)
-    assert r['trainedRows'] == 200
-    assert len(r['predictions']) == 14
     assert r['metrics']['excludedZeros'] >= 1
-
 
 def test_short_training_data_is_rejected():
     p = call(make_rows(40))
@@ -101,3 +100,28 @@ def test_recursive_block_does_not_use_future_actuals():
     # Change unseen actuals: predictions from the same origin stay identical.
     values[14:] = 999
     np.testing.assert_array_equal(module.recursive_predictions(LagModel(),dates[14:],values[:14],500),result)
+
+def test_tuning_is_train_only_and_comparison_is_fair():
+    rows = make_rows(250)
+    a = json.loads(call(rows, 14).stdout)
+    cutoff = 14 + int((len(rows)-14)*.8)
+    for row in rows[cutoff:]:
+        row['quantity'] += 100
+    b = json.loads(call(rows, 14).stdout)
+    m = a['metrics']
+    assert m['experiment'] == b['metrics']['experiment']
+    assert m['experiment']['folds'] == 2
+    assert len(m['experiment']['candidates']) == 3
+    assert m['horizonBacktest']['original']['testCount'] == m['horizonBacktest']['xgboost']['testCount']
+    assert m['horizonBacktest']['alternative']['testCount'] == m['horizonBacktest']['baseline']['testCount']
+    assert m['rmse'] >= m['mae']
+    assert m['wape'] >= 0
+    assert m['dataQuality']['days'] == 250
+    assert m['featureImportance']
+
+def test_duplicate_date_is_rejected():
+    rows = make_rows()
+    p = call(rows + [rows[0]])
+    assert p.returncode != 0
+    assert 'duplikat' in p.stderr.lower()
+

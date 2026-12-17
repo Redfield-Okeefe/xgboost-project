@@ -150,5 +150,14 @@ test('replica set: auth, demo seed, stock consistency, isolation, actual XGBoost
  assert.equal(await Sale.countDocuments({owner:b.data.user.id,isDemo:true}),900);
  assert.equal(await Product.countDocuments({owner:b.data.user.id,demoBatch:'retail-90-v1'}),10);
  assert.equal(await Product.countDocuments({owner,demoBatch:'retail-90-v1'}),0);
+ const sample=await Product.findOne({owner:b.data.user.id,demoBatch:'retail-90-v1'});
+ const before=await DailySale.find({owner:b.data.user.id,product:sample._id}).sort({date:1}).lean();
+ const extended=await req('/demo/seed-90',{method:'POST',token:bt,body:{days:180}});
+ assert.equal(extended.status,201,JSON.stringify(extended.data));assert.equal(extended.data.dailyRows,900);
+ assert.equal(await DailySale.countDocuments({owner:b.data.user.id,product:sample._id}),180);
+ assert.equal((await Product.findById(sample._id)).stock,sample.stock);
+ assert.equal((await DailySale.findById(before[0]._id)).quantity,before[0].quantity);
+ assert.equal((await req('/demo/seed-90',{method:'POST',token:bt,body:{days:180}})).status,409);
+
 
 });

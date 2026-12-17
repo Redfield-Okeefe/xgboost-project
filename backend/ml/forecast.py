@@ -6,6 +6,7 @@ No external network needed. The model is fitted on incoming user-scoped data.
 """
 import json
 import sys
+import time
 from datetime import timedelta
 import numpy as np
 import pandas as pd
@@ -13,6 +14,10 @@ from xgboost import XGBRegressor
 from sklearn.metrics import mean_absolute_error
 
 FEATURES = ['dayofweek', 'month', 'dayofyear', 'is_weekend', 'lag1', 'lag7', 'lag14', 'rolling7', 'rolling14']
+
+
+EXTRA_FEATURES = ['rolling7_std', 'lag_change', 'is_month_end']
+ALL_FEATURES = FEATURES + EXTRA_FEATURES
 
 
 def features_for(day, previous):
@@ -30,6 +35,9 @@ def features_for(day, previous):
         'lag14': float(arr[-14]),
         'rolling7': float(np.mean(arr[-7:])),
         'rolling14': float(np.mean(arr[-14:])),
+        'rolling7_std': float(np.std(arr[-7:])),
+        'lag_change': float(arr[-1]-arr[-7]),
+        'is_month_end': int(day.is_month_end),
     }
 
 
@@ -41,12 +49,17 @@ def series_from_rows(rows):
     df['quantity'] = pd.to_numeric(df['quantity'], errors='raise')
     if not np.isfinite(df['quantity'].to_numpy(dtype=float)).all() or (df['quantity'] < 0).any():
         raise ValueError('Quantity tidak boleh negatif atau kosong.')
-    df = df.groupby('date', as_index=False)['quantity'].sum().sort_values('date')
+    if df['date'].duplicated().any():
+        raise ValueError('Tanggal duplikat dalam histori.')
+    if (df['date'] != df['date'].dt.normalize()).any():
+        raise ValueError('Tanggal harus berupa tanggal harian.')
+    df = df.sort_values('date')
     dates = pd.date_range(df['date'].min(), df['date'].max(), freq='D')
     if len(dates) > 1800:
         raise ValueError('Data melebihi 1800 hari; batasi periode training.')
-    # Missing date treated as no sales for this prototype. In real deployment, missingness may mean unavailable data.
-    series = df.set_index('date')['quantity'].reindex(dates, fill_value=0).astype(float)
+    if len(dates) != len(df):
+        raise ValueError('Histori memiliki tanggal kosong; isi 0 hanya jika benar-benar tidak ada penjualan.')
+    series = df.set_index('date')['quantity'].reindex(dates).astype(float)
     if len(series) < 90:
         raise ValueError('Diperlukan setidaknya 90 hari data penjualan.')
     return series
@@ -57,7 +70,7 @@ def recursive_predictions(model, target_dates, observed, cap):
     history = list(observed)
     predictions = []
     for date in target_dates:
-        row = pd.DataFrame([features_for(date, history)], columns=FEATURES)
+        row = pd.DataFrame([features_for(date, history)], columns=getattr(model, 'feature_names_in_', FEATURES))
         value = min(max(0.0, float(model.predict(row)[0])), cap)
         predictions.append(value)
         history.append(value)
@@ -68,6 +81,8 @@ def error_metrics(actual, predicted):
     nonzero = actual > 0
     return {
         'mae': round(float(mean_absolute_error(actual, predicted)), 2),
+        'rmse': round(float(np.sqrt(np.mean((actual-predicted)**2))), 2),
+        'wape': round(float(np.sum(np.abs(actual-predicted))/np.sum(actual)*100), 2) if np.sum(actual)>0 else None,
         'mape': round(float(np.mean(np.abs((actual[nonzero]-predicted[nonzero])/actual[nonzero]))*100), 2) if np.any(nonzero) else None,
         'testCount': int(len(actual)), 'nonzeroCount': int(nonzero.sum()),
         'excludedZeros': int((~nonzero).sum())
@@ -103,33 +118,78 @@ def horizon_backtest(model, values, dates, start, horizon):
             'baseline': error_metrics(actual, np.asarray(baseline))}
 
 
+BASE_PARAMS = dict(n_estimators=140, max_depth=4, learning_rate=0.06, subsample=0.85,
+                   colsample_bytree=0.9, objective='reg:squarederror', random_state=42,
+                   n_jobs=2, tree_method='hist')
+CANDIDATES = [
+    ('original', FEATURES, BASE_PARAMS),
+    ('regularized', ALL_FEATURES, {**BASE_PARAMS, 'max_depth': 2, 'n_estimators': 100,
+                                  'learning_rate': 0.08, 'min_child_weight': 3, 'reg_lambda': 3}),
+    ('extended', ALL_FEATURES, {**BASE_PARAMS, 'max_depth': 3, 'n_estimators': 180,
+                               'learning_rate': 0.04, 'reg_lambda': 2}),
+]
+
+
+def fit_candidate(candidate, X, y, end):
+    _, columns, params = candidate
+    model = XGBRegressor(**params)
+    model.fit(X.iloc[:end][columns], y[:end])
+    return model
+
+
+def tune(X, y, values, dates, cutoff, horizon):
+    # Two expanding-window origins entirely before the final holdout.
+    validation_horizon = max(h for h in (7, 14, 30)
+                             if h <= horizon and cutoff - 2*h >= 30)
+    scores = []
+    for c in CANDIDATES:
+        errors = []
+        for origin in (cutoff-2*validation_horizon, cutoff-validation_horizon):
+            model = fit_candidate(c, X, y, origin)
+            start = 14+origin
+            known = values[:start]
+            pred = recursive_predictions(model, dates[start:start+validation_horizon], known,
+                                         max(500., float(max(known))*3))
+            errors.extend(abs(values[start:start+validation_horizon]-pred))
+        scores.append(float(np.mean(errors)))
+    alternate = min(range(1, len(scores)), key=lambda i: scores[i])
+    winner = min(range(len(scores)), key=lambda i: scores[i])
+    experiment = {'selected': CANDIDATES[winner][0], 'alternative': CANDIDATES[alternate][0],
+                  'folds': 2, 'validationHorizon': validation_horizon, 'trainingEnd': dates[13+cutoff].strftime('%Y-%m-%d'),
+                  'holdoutStart': dates[14+cutoff].strftime('%Y-%m-%d'),
+                  'candidates': [{'id': c[0], 'mae': round(score, 4), 'parameters': c[2],
+                                  'features': list(c[1])} for c, score in zip(CANDIDATES, scores)]}
+    return winner, alternate, experiment
+
+
 def train(payload):
+    started = time.perf_counter()
     horizon = int(payload.get('horizon', 7))
     if horizon not in (7, 14, 30):
         raise ValueError('Horizon hanya boleh 7, 14 atau 30 hari.')
     series = series_from_rows(payload['rows'])
     values = series.to_numpy(dtype=float)
     dates = series.index
-    feature_rows = [features_for(dates[i], values[:i]) for i in range(14, len(series))]
-    X = pd.DataFrame(feature_rows, columns=FEATURES)
+    X = pd.DataFrame([features_for(dates[i], values[:i]) for i in range(14, len(series))], columns=ALL_FEATURES)
     y = values[14:]
     cutoff = int(len(X)*0.8)
-    if cutoff < 30 or len(X)-cutoff < 10:
+    if cutoff < 44 or len(X)-cutoff < 10:
         raise ValueError('Data training atau testing belum mencukupi.')
-    params = dict(n_estimators=140, max_depth=4, learning_rate=0.06, subsample=0.85,
-                  colsample_bytree=0.9, objective='reg:squarederror', random_state=42,
-                  n_jobs=2, tree_method='hist')
-    model = XGBRegressor(**params)
-    model.fit(X.iloc[:cutoff], y[:cutoff])
-    test_pred = np.maximum(0, model.predict(X.iloc[cutoff:]))
+    winner, alternate, experiment = tune(X, y, values, dates, cutoff, horizon)
+    fitted = {i: fit_candidate(CANDIDATES[i], X, y, cutoff) for i in {0, winner, alternate}}
+    model = fitted[winner]
+    test_pred = np.maximum(0, model.predict(X.iloc[cutoff:][CANDIDATES[winner][1]]))
     y_test = y[cutoff:]
-    nz = y_test > 0
-    mape = float(np.mean(np.abs((y_test[nz]-test_pred[nz])/y_test[nz]))*100) if np.any(nz) else None
-    mae = float(mean_absolute_error(y_test, test_pred))
     horizon_eval = horizon_backtest(model, values, dates, 14+cutoff, horizon)
-    # Refit on all observed data after time-ordered holdout evaluation.
-    final = XGBRegressor(**params)
-    final.fit(X, y)
+    if horizon_eval['available']:
+        for label, idx in [('original', 0), ('alternative', alternate)]:
+            horizon_eval[label] = (horizon_eval['xgboost'] if idx == winner else
+                horizon_backtest(fitted[idx], values, dates, 14+cutoff, horizon)['xgboost'])
+    final = fit_candidate(CANDIDATES[winner], X, y, len(X))
+    gains = final.get_booster().get_score(importance_type='gain')
+    total_gain = sum(gains.values())
+    importance = [{'feature': f, 'gainPercent': round(100*gains.get(f,0)/total_gain,2) if total_gain else 0}
+                  for f in sorted(CANDIDATES[winner][1], key=lambda f: -gains.get(f,0))]
     future_dates = [dates[-1]+timedelta(days=i) for i in range(1,horizon+1)]
     future_values = recursive_predictions(final, future_dates, values, max(500.0,float(max(values))*3.0))
     future = [{'date': d.strftime('%Y-%m-%d'), 'quantity': round(float(v),1)}
@@ -138,11 +198,13 @@ def train(payload):
     stride=max(1,len(test_idx)//24)
     test_preview=[{'date':d.strftime('%Y-%m-%d'),'actual':round(float(a),1),'predicted':round(float(p),1)} for d,a,p in zip(test_idx[::stride],y_test[::stride],test_pred[::stride])][-28:]
     recent=[{'date':d.strftime('%Y-%m-%d'),'quantity':round(float(v),1)} for d,v in zip(dates[-30:],values[-30:])]
-    return {'metrics':{'mape':round(mape,2) if mape is not None else None,'mae':round(mae,2),
-                        'excludedZeros':int((~nz).sum()),'testCount':int(len(y_test)),
-                        'nonzeroCount':int(nz.sum()),'split':'Kronologis 80% train / 20% test',
+    return {'metrics':{**error_metrics(y_test, test_pred),
+                        'split':'Kronologis 80% train / 20% test setelah 14 hari warmup',
                         'note':'Evaluasi satu-langkah: fitur lag pada test menggunakan data aktual sebelumnya.',
-                        'horizonBacktest':horizon_eval},
+                        'horizonBacktest':horizon_eval, 'experiment':experiment,
+                        'featureImportance':importance, 'elapsedSeconds':round(time.perf_counter()-started,2),
+                        'dataQuality':{'days':len(values), 'zeroDays':int((values==0).sum()),
+                                       'from':dates[0].strftime('%Y-%m-%d'), 'to':dates[-1].strftime('%Y-%m-%d')}},
             'testPreview':test_preview,'history':recent,'predictions':future,
             'trainedRows':int(len(values)),'lastDataDate':dates[-1].strftime('%Y-%m-%d')}
 
