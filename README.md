@@ -44,6 +44,25 @@ Cluster `salestra-cluster`, database `salestra_dev`. Database user `salestra_app
 
 Panduan singkat dan script setup: [Local development & regression](docs/LOCAL_ATLAS_REGRESSION.md).
 
+**Opsional: sinkronisasi IP Atlas otomatis saat development.** Jika ISP sering mengganti IP publik, instal [MongoDB Atlas CLI untuk Windows](https://www.mongodb.com/docs/atlas/cli/current/install-atlas-cli/) dan buka ulang PowerShell. Login dengan akun Atlas yang memiliki izin mengelola Network Access pada project Salestra:
+
+```powershell
+atlas --version
+atlas auth login --authType UserAccount --profile salestra
+```
+
+Tambahkan pengaturan berikut pada file `backend/.env` yang sudah ada (jangan mengganti konfigurasi database, JWT, atau Python yang lama). Isi Project ID dari pengaturan project Salestra di Atlas.
+
+```env
+ATLAS_AUTO_IP=true
+ATLAS_PROJECT_ID=YOUR_ATLAS_PROJECT_ID
+ATLAS_CLI_PROFILE=salestra
+```
+
+Saat `npm run dev`, npm menjalankan `predev` untuk mendeteksi IPv4 publik, memeriksa IP Access List, mendaftarkan IP baru sebagai akses sementara 24 jam bila perlu, dan memastikan koneksi MongoDB siap. Entri yang sudah ada tidak diubah atau dihapus. Hanya satu IP individual yang ditambahkan, bukan seluruh internet. Tidak ada password akun Atlas atau API key yang disimpan di repository. Jika autentikasi CLI kedaluwarsa, jalankan kembali perintah login di atas.
+
+Untuk menguji sinkronisasi saja, gunakan `npm run atlas:sync` dari folder backend. Jika Atlas CLI tidak tersedia atau sinkronisasi gagal, perbaiki pesan kesalahan sebelum memulai kembali; untuk menggunakan prosedur Network Access manual, set `ATLAS_AUTO_IP=false` pada .env. Otomatisasi ini tidak berjalan pada `npm start` maupun MongoDB lokal, dan dijalankan sekali setiap pemanggilan `npm run dev`, bukan pada setiap restart internal Node watch. Apabila IP berubah ketika backend sudah berjalan, hentikan dengan Ctrl+C lalu jalankan ulang.
+
 ### 3. Siapkan Python untuk XGBoost
 
 ```powershell
