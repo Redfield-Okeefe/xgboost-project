@@ -11,3 +11,8 @@
 
 frontend/test-results/
 frontend/playwright-report/
+
+# Local Testing Lab reports
+testing_lab/runs/
+
+.venv-lab/

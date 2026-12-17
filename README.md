@@ -243,3 +243,45 @@ Invoice aktual maupun simulasi baru menggunakan format `INV-` + 24 karakter heks
 - Evaluasi akhir membandingkan model awal, kandidat alternatif terbaik saat validasi, dan seasonal naive 7 hari pada blok rekursif yang sama. MAE/RMSE dalam unit; MAPE mengecualikan aktual nol; WAPE menggunakan total aktual (tidak terdefinisi jika total nol). Jika tidak ada blok lengkap, evaluasi horizon ditandai tidak tersedia. Model terpilih dilatih ulang menggunakan seluruh histori yang tersedia sebelum membuat estimasi.
 - Bagian Prediksi menampilkan konfigurasi terpilih, hasil validasi, kualitas data, feature importance berdasarkan gain, dan waktu komputasi Python. Estimasi selisih kebutuhan stok hanya muncul jika periode prediksi mulai hari ini; bukan pemesanan otomatis, tidak memperhitungkan stok pengaman maupun transaksi hari ini.
 - Pengujian Python: `python -m pytest tests/test_forecast.py -q`. Pengujian API dengan database replica set lokal terisolasi menggunakan konfigurasi CI (bukan Atlas produksi).
+
+## Fase 6 — Salestra XGBoost Testing Lab
+
+Lab pengujian terpisah, berjalan di komputer lokal dan memanggil fungsi `backend/ml/forecast.py:train` yang sama dengan backend. Tidak menghubungi MongoDB Atlas atau membutuhkan API key. Tidak mengubah data penjualan, model produksi, ataupun frontend Salestra.
+
+### Menjalankan dashboard (Windows PowerShell)
+
+Dari root repository (bukan `backend`), gunakan virtual environment Python 3.12 yang terpisah:
+
+```powershell
+py -3.12 -m venv .venv-lab
+.\.venv-lab\Scripts\python.exe -m pip install -r testing_lab/requirements.txt
+.\.venv-lab\Scripts\python.exe -m streamlit run testing_lab/app.py --server.address 127.0.0.1
+```
+
+Buka http://127.0.0.1:8501. Mode Cepat = 6 skenario; Lengkap = 162 (6 pola × 3 histori × 3 horizon × 3 seed); Kustom dapat memilih kombinasi. Tombol Jalankan pengujian menjalankan model secara berurutan dengan dua thread XGBoost. Tunggu hingga selesai, lalu gunakan tab Ekspor laporan.
+
+### CLI otomatis (tanpa dashboard)
+
+```powershell
+.\.venv-lab\Scripts\python.exe -m testing_lab --quick
+.\.venv-lab\Scripts\python.exe -m testing_lab
+.\.venv-lab\Scripts\python.exe -m testing_lab --patterns stable seasonal --days 180 --horizons 7 14 --seeds 11 42
+```
+
+Hasil JSON, CSV, dan Excel tersimpan otomatis di `testing_lab/runs/<timestamp>/`; gunakan `--out <direktori-baru>` untuk lokasi lain. Program mengembalikan exit code bukan nol jika ada error model atau validasi data gagal; holdout tidak tersedia bukan error. Untuk pengujian regresi:
+
+```powershell
+.\.venv-lab\Scripts\python.exe -m pytest tests -q
+```
+
+### Metodologi dan interpretasi
+
+- Enam pola sintetis: stabil, naik, turun, musiman mingguan, lonjakan, fluktuasi/nol. Seed menentukan variasi dataset secara reproducible. Setiap kombinasi mempunyai 90/180/365 hari histori dan horizon 7/14/30 hari. Generator prefix-stabil: bagian histori tidak berubah saat horizon diperpanjang.
+- Holdout internal mengikuti implementasi produksi: pemilihan konfigurasi memakai validasi kronologis dalam train; perbandingan original, alternatif dan naive mingguan memakai blok holdout yang sama. Skenario 90 hari × horizon 30 tidak mempunyai blok internal lengkap; tidak diklaim memiliki metrik tersebut.
+- Uji masa depan sintetis terpisah: model hanya menerima histori, lalu prediksi produksi dibandingkan dengan lanjutan dataset sebanyak horizon. Baseline mengulang tujuh hari terakhir. Ini bukan bukti akurasi UMKM nyata. Ekspor membedakan metrik holdout, one-step (JSON), dan masa depan sintetis; MAPE mengecualikan aktual nol dan WAPE tidak terdefinisi jika total aktual nol.
+- Laporan menyimpan seed, waktu proses, hash sumber forecast, versi Python dan library, nilai aktual/prediksi, pilihan model, serta validasi data. Ringkasan merata-ratakan metrik lintas seed per pola/horison/periode, bukan menggabungkan seluruh unit aktual sebagai satu WAPE.
+- Validasi data: tanggal kosong, duplikat, kuantitas negatif/kosong, histori 89 hari, dan semua aktual nol. Metrik yang tidak terdefinisi tetap kosong di Excel/CSV (null di JSON), bukan nol.
+
+### Bukti eksperimen awal (17 Desember 2026)
+
+Pada run lokal sintetis 162 skenario: 162 selesai, 0 error, 18 holdout internal tidak tersedia, 6/6 validasi lulus. Waktu total 71,36 detik pada lingkungan pengujian. Pada data masa depan sintetis, XGBoost terpilih memiliki MAE lebih rendah dari baseline dalam 97 skenario, lebih tinggi dalam 65. Rata-rata MAE per skenario (bobot sama) XGBoost 8,29 unit vs baseline 5,47 unit. Model terutama tertinggal pada pola naik dan turun; hasil ini tidak membuktikan keunggulan XGBoost pada data nyata. Tidak ada perubahan konfigurasi produksi berdasarkan hasil tersebut.
