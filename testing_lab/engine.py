@@ -73,9 +73,9 @@ def generate_rows(pattern, length, seed):
     return rows
 
 
-def run_case(case):
+def run_case(case, *, compare=False, imported=None):
     """Production train receives n days; a separately generated continuation is unseen."""
-    rows = generate_rows(case.pattern, case.days + case.horizon, case.seed)
+    rows = imported if imported is not None else generate_rows(case.pattern, case.days + case.horizon, case.seed)
     history = rows[:case.days]
     unseen = rows[case.days:]
     started = time.perf_counter()
@@ -88,14 +88,20 @@ def run_case(case):
     if not np.all(np.isfinite(predicted)) or np.any(predicted < 0):
         raise RuntimeError("Prediksi negatif atau tidak finite.")
     baseline = np.resize(np.array([p["quantity"] for p in history[-7:]], dtype=float), case.horizon)
+    previous = {}
+    old_values = []
+    if compare:
+        old = train({"rows":history,"horizon":case.horizon}, legacy=True)
+        old_values = [p["quantity"] for p in old["predictions"]]
+        previous = {"previous": error_metrics(actual,np.asarray(old_values))}
     m = model["metrics"]
     return {**asdict(case), "id": case.id, "status": "ok", "training_end": model["lastDataDate"],
             "elapsed_seconds": round(time.perf_counter()-started, 3), "selected": m["experiment"]["selected"],
             "experiment": m["experiment"], "holdout": m["horizonBacktest"],
             "one_step": {k:m[k] for k in ("mae","mape","rmse","wape","testCount","excludedZeros")},
-            "external": {"selected": error_metrics(actual,predicted), "baseline": error_metrics(actual,baseline)},
-            "future": [{"date": p["date"], "actual": int(a), "predicted": float(v), "baseline": float(b)}
-                       for p,a,v,b in zip(pred,actual,predicted,baseline)],
+            "external": {**previous, "selected": error_metrics(actual,predicted), "baseline": error_metrics(actual,baseline)},
+            "future": [{"date": p["date"], "actual": int(a), "predicted": float(v), "baseline": float(b), **({"previous":old_values[i]} if compare else {})}
+                       for i,(p,a,v,b) in enumerate(zip(pred,actual,predicted,baseline))],
             "history": history, "feature_importance": m["featureImportance"]}
 
 
@@ -128,7 +134,7 @@ def edge_checks():
     return checks
 
 
-def run_suite(cases, progress=None):
+def run_suite(cases, progress=None, *, compare=False, imported=None):
     cases = list(dict.fromkeys(cases))
     if not cases or len(cases)>500:
         raise ValueError("Pilih 1–500 skenario.")
@@ -136,7 +142,7 @@ def run_suite(cases, progress=None):
     results=[]
     for i,case in enumerate(cases,1):
         try:
-            result=run_case(case)
+            result=run_case(case, compare=compare, imported=imported)
         except Exception as exc:
             result={**asdict(case),"id":case.id,"status":"error","error":f"{type(exc).__name__}: {exc}"}
         results.append(result)
@@ -144,14 +150,14 @@ def run_suite(cases, progress=None):
             progress(i,len(cases),result)
     checks=edge_checks()
     source=Path(__file__).resolve().parents[1]/"backend/ml/forecast.py"
-    return {"metadata":{"source":"synthetic","start_date":START_DATE.isoformat(),
+    return {"metadata":{"source":"csv" if imported else "synthetic","start_date":imported[0]["date"] if imported else START_DATE.isoformat(),
                         "created_utc":datetime.now(timezone.utc).isoformat(),
                         "forecast_sha256":hashlib.sha256(source.read_bytes()).hexdigest(),
                         "python":platform.python_version(),"xgboost":version("xgboost"),
                         "numpy":version("numpy"),"pandas":version("pandas"),
                         "sklearn":version("scikit-learn"),
                         "elapsed_seconds":round(time.perf_counter()-started,2),
-                        "protocol":"Production chronological holdout + independent synthetic future after full history."},
+                        "protocol":"Chronological validation + unseen final horizon. Previous = phase 6, selected = phase 7." if compare else "Production chronological holdout + synthetic continuation."},
             "cases":results,"edge_checks":checks}
 
 
@@ -164,7 +170,7 @@ def report_frames(suite):
                         "holdout_blocks":c["holdout"]["blocks"],"holdout_unused_days":c["holdout"]["unusedDays"],
                         "validation_horizon":c["experiment"]["validationHorizon"]})
             for scope,group in (("external",c["external"]),("holdout",c["holdout"])):
-                for name in ("selected","baseline") if scope=="external" else ("xgboost","original","alternative","baseline"):
+                for name in ("selected","previous","baseline") if scope=="external" else ("xgboost","original","alternative","baseline"):
                     for metric,value in group.get(name,{}).items():
                         row[f"{scope}_{name}_{metric}"]=value
             forecasts.extend({"id":c["id"],**r} for r in c["future"])
@@ -172,6 +178,8 @@ def report_frames(suite):
     details=pd.DataFrame(entries)
     ok=details[details.status=="ok"]
     columns=["external_selected_mae","external_baseline_mae","external_selected_rmse","external_selected_mape","external_selected_wape","elapsed_seconds"]
+    if "external_previous_mae" in ok:
+        columns.append("external_previous_mae")
     for key in columns:
         if key not in ok:
             ok=ok.assign(**{key:np.nan})

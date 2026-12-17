@@ -26,6 +26,7 @@ def features_for(day, previous):
     if len(arr) < 14:
         raise ValueError('Minimal 14 hari sebelumnya diperlukan untuk membentuk fitur.')
     return {
+        'time_index': len(arr),
         'dayofweek': int(day.weekday()),
         'month': int(day.month),
         'dayofyear': int(day.dayofyear),
@@ -127,22 +128,52 @@ CANDIDATES = [
                                   'learning_rate': 0.08, 'min_child_weight': 3, 'reg_lambda': 3}),
     ('extended', ALL_FEATURES, {**BASE_PARAMS, 'max_depth': 3, 'n_estimators': 180,
                                'learning_rate': 0.04, 'reg_lambda': 2}),
+    ('trend', ['time_index','dayofweek','is_weekend','lag1','lag7','lag14','rolling7','rolling14'],
+     {**BASE_PARAMS, 'max_depth': 2, 'n_estimators': 60, 'learning_rate': 0.05,
+      'min_child_weight': 4, 'reg_lambda': 5}),
 ]
+
+
+class TrendRegressor:
+    """Extrapolate a linear trend and use shallow trees to estimate daily deviations."""
+    def __init__(self, params):
+        self.residual = XGBRegressor(**params)
+
+    def detrend(self, frame):
+        t = frame['time_index'].to_numpy(dtype=float)
+        base = self.intercept + self.slope*t
+        features = frame.drop(columns=['time_index']).copy()
+        for name, offset in [('lag1',1), ('lag7',7), ('lag14',14), ('rolling7',4), ('rolling14',7.5)]:
+            features[name] -= base - offset*self.slope
+        return features, base
+
+    def fit(self, frame, y):
+        self.feature_names_in_ = frame.columns.to_list()
+        self.slope, self.intercept = np.polyfit(frame['time_index'], y, 1)
+        features, base = self.detrend(frame)
+        self.residual.fit(features, y-base)
+
+    def predict(self, frame):
+        features, base = self.detrend(frame)
+        return base + self.residual.predict(features)
+
+    def get_booster(self):
+        return self.residual.get_booster()
 
 
 def fit_candidate(candidate, X, y, end):
     _, columns, params = candidate
-    model = XGBRegressor(**params)
+    model = TrendRegressor(params) if candidate[0] == 'trend' else XGBRegressor(**params)
     model.fit(X.iloc[:end][columns], y[:end])
     return model
 
 
-def tune(X, y, values, dates, cutoff, horizon):
+def tune(X, y, values, dates, cutoff, horizon, candidates):
     # Two expanding-window origins entirely before the final holdout.
     validation_horizon = max(h for h in (7, 14, 30)
                              if h <= horizon and cutoff - 2*h >= 30)
     scores = []
-    for c in CANDIDATES:
+    for c in candidates:
         errors = []
         for origin in (cutoff-2*validation_horizon, cutoff-validation_horizon):
             model = fit_candidate(c, X, y, origin)
@@ -158,11 +189,11 @@ def tune(X, y, values, dates, cutoff, horizon):
                   'folds': 2, 'validationHorizon': validation_horizon, 'trainingEnd': dates[13+cutoff].strftime('%Y-%m-%d'),
                   'holdoutStart': dates[14+cutoff].strftime('%Y-%m-%d'),
                   'candidates': [{'id': c[0], 'mae': round(score, 4), 'parameters': c[2],
-                                  'features': list(c[1])} for c, score in zip(CANDIDATES, scores)]}
+                                  'features': list(c[1])} for c, score in zip(candidates, scores)]}
     return winner, alternate, experiment
 
 
-def train(payload):
+def train(payload, *, legacy=False):
     started = time.perf_counter()
     horizon = int(payload.get('horizon', 7))
     if horizon not in (7, 14, 30):
@@ -170,12 +201,12 @@ def train(payload):
     series = series_from_rows(payload['rows'])
     values = series.to_numpy(dtype=float)
     dates = series.index
-    X = pd.DataFrame([features_for(dates[i], values[:i]) for i in range(14, len(series))], columns=ALL_FEATURES)
+    X = pd.DataFrame([features_for(dates[i], values[:i]) for i in range(14, len(series))], columns=ALL_FEATURES+['time_index'])
     y = values[14:]
     cutoff = int(len(X)*0.8)
     if cutoff < 44 or len(X)-cutoff < 10:
         raise ValueError('Data training atau testing belum mencukupi.')
-    winner, alternate, experiment = tune(X, y, values, dates, cutoff, horizon)
+    winner, alternate, experiment = tune(X, y, values, dates, cutoff, horizon, CANDIDATES[:3] if legacy else CANDIDATES)
     fitted = {i: fit_candidate(CANDIDATES[i], X, y, cutoff) for i in {0, winner, alternate}}
     model = fitted[winner]
     test_pred = np.maximum(0, model.predict(X.iloc[cutoff:][CANDIDATES[winner][1]]))
@@ -189,7 +220,9 @@ def train(payload):
     gains = final.get_booster().get_score(importance_type='gain')
     total_gain = sum(gains.values())
     importance = [{'feature': f, 'gainPercent': round(100*gains.get(f,0)/total_gain,2) if total_gain else 0}
-                  for f in sorted(CANDIDATES[winner][1], key=lambda f: -gains.get(f,0))]
+                  for f in sorted(CANDIDATES[winner][1], key=lambda f: -gains.get(f,0)) if f != 'time_index']
+    if CANDIDATES[winner][0] == 'trend':
+        experiment['trendSlopePerDay'] = round(float(model.slope), 6)
     future_dates = [dates[-1]+timedelta(days=i) for i in range(1,horizon+1)]
     future_values = recursive_predictions(final, future_dates, values, max(500.0,float(max(values))*3.0))
     future = [{'date': d.strftime('%Y-%m-%d'), 'quantity': round(float(v),1)}

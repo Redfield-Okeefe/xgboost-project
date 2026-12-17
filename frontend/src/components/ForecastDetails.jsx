@@ -3,7 +3,7 @@ import {Info} from 'lucide-react';
 import {int,shortDate} from '../lib/api';
 import {Badge} from './UI';
 
-const modelNames={original:'XGBoost awal',regularized:'Pohon lebih sederhana',extended:'Fitur tambahan'};
+const modelNames={trend:'XGBoost + tren linear',original:'XGBoost awal',regularized:'Pohon lebih sederhana',extended:'Fitur tambahan'};
 const featureNames={dayofweek:'Hari dalam minggu',month:'Bulan',dayofyear:'Hari dalam tahun',is_weekend:'Akhir pekan',lag1:'Penjualan 1 hari sebelumnya',lag7:'Penjualan 7 hari sebelumnya',lag14:'Penjualan 14 hari sebelumnya',rolling7:'Rata-rata 7 hari',rolling14:'Rata-rata 14 hari',rolling7_std:'Variasi 7 hari',lag_change:'Perubahan lag 1 dan 7',is_month_end:'Akhir bulan'};
 const number=(v,unit='')=>v==null?'—':Number(v).toFixed(2)+unit;
 
@@ -22,7 +22,7 @@ export function ForecastDetails({metrics}){
    <section className="panel"><div className="panel-head"><div><h2>Kualitas data &amp; pengujian</h2><p>Data harian lengkap sebelum pelatihan.</p></div></div>
     <dl className="forecast-facts"><div><dt>Periode historis</dt><dd>{shortDate(quality.from)} – {shortDate(quality.to)}</dd></div><div><dt>Hari lengkap / penjualan nol</dt><dd>{int(quality.days)} / {int(quality.zeroDays)}</dd></div><div><dt>RMSE satu langkah</dt><dd>{number(metrics.rmse,' unit')}</dd></div><div><dt>WAPE satu langkah</dt><dd>{number(metrics.wape,'%')}</dd></div><div><dt>Waktu komputasi Python</dt><dd>{number(metrics.elapsedSeconds,' detik')}</dd></div></dl>
    </section>
-   <section className="panel"><div className="panel-head"><div><h2>Fitur yang digunakan model</h2><p>Kepentingan relatif berdasarkan gain, bukan hubungan sebab akibat.</p></div></div><div className="feature-list">{features?.map(f=><div className="feature-row" key={f.feature}><div><span>{featureNames[f.feature]||f.feature}</span><strong>{number(f.gainPercent,'%')}</strong></div><div className="feature-track"><div style={{width:Math.max(0,Math.min(100,f.gainPercent))+'%'}}/></div></div>)}</div></section>
+   <section className="panel"><div className="panel-head"><div><h2>Fitur yang digunakan model</h2><p>{experiment.selected==='trend'?'Gain pohon untuk variasi harian. Tren sebelum data uji: '+experiment.trendSlopePerDay+' unit/hari.':'Kepentingan relatif berdasarkan gain, bukan hubungan sebab akibat.'}</p></div></div><div className="feature-list">{features?.map(f=><div className="feature-row" key={f.feature}><div><span>{featureNames[f.feature]||f.feature}</span><strong>{number(f.gainPercent,'%')}</strong></div><div className="feature-track"><div style={{width:Math.max(0,Math.min(100,f.gainPercent))+'%'}}/></div></div>)}</div></section>
   </div>
  </div>;
 }

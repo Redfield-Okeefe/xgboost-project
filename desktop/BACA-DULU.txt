@@ -1,0 +1,12 @@
+Salestra Testing Lab | Windows 11 x64
+
+1. Ekstrak seluruh arsip ke lokasi pendek, misalnya C:\SalestraLab.
+2. Buka SalestraLab.exe di dalam folder hasil ekstraksi. Jangan pindahkan file .exe sendiri.
+3. Pilih Cepat dan klik Jalankan pengujian. Tab Hasil menampilkan perbandingan Fase 6, Fase 7, dan metode mingguan.
+4. Mode Lengkap menjalankan 162 skenario. Mode Kustom menguji satu skenario.
+5. Untuk berkas sendiri pilih Impor CSV. Gunakan satu produk per file dengan header date,quantity, tanggal YYYY-MM-DD dan jumlah bulat nonnegatif.
+6. Laporan dan riwayat disimpan di %LOCALAPPDATA%\SalestraLab. Hasil impor termasuk data penjualan asli tersimpan lokal tanpa enkripsi tambahan. Simpan salinan yang diperlukan sebelum menghapus folder tersebut.
+7. Paket mandiri memuat .NET dan Python. Jika Windows menyatakan komponen MSVCP140 atau VCOMP140 tidak tersedia, instal Microsoft Visual C++ Redistributable x64 dari Microsoft.
+8. Aplikasi ini belum ditandatangani secara digital. Verifikasi asal dan integritas berkas sebelum menjalankannya.
+
+Hasil sintetis hanya untuk evaluasi simulasi. Validasi dengan data usaha aktual sebelum mengambil keputusan stok.

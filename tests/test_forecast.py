@@ -111,7 +111,7 @@ def test_tuning_is_train_only_and_comparison_is_fair():
     m = a['metrics']
     assert m['experiment'] == b['metrics']['experiment']
     assert m['experiment']['folds'] == 2
-    assert len(m['experiment']['candidates']) == 3
+    assert len(m['experiment']['candidates']) == 4
     assert m['horizonBacktest']['original']['testCount'] == m['horizonBacktest']['xgboost']['testCount']
     assert m['horizonBacktest']['alternative']['testCount'] == m['horizonBacktest']['baseline']['testCount']
     assert m['rmse'] >= m['mae']

@@ -16,3 +16,7 @@ frontend/playwright-report/
 testing_lab/runs/
 
 .venv-lab/
+
+desktop/bin/
+desktop/obj/
+desktop/publish/
