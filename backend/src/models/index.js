@@ -9,6 +9,8 @@ export const User = model('User', new Schema({
 const productSchema = new Schema({
   owner, sku: { type: String, trim: true, required: true },
   name: { type: String, required: true, trim: true, maxlength: 120 },
+  nameKey: { type: String, select: false },
+  demoBatch: { type: String },
   category: { type: String, required: true, default: 'Lainnya' },
   price: { type: Number, required: true, min: 0 },
   stock: { type: Number, required: true, min: 0 },
@@ -17,6 +19,8 @@ const productSchema = new Schema({
   isDemo: { type: Boolean, default: false }
 }, { timestamps: true });
 productSchema.index({ owner: 1, sku: 1 }, { unique: true });
+// Partial index leaves pre-existing products untouched; new writes are race-safe.
+productSchema.index({ owner: 1, nameKey: 1 }, { unique: true, partialFilterExpression: { nameKey: { $type: 'string' } } });
 export const Product = model('Product', productSchema);
 const saleSchema = new Schema({
   owner, product: { type: Schema.Types.ObjectId, ref: 'Product', required: true },
@@ -40,6 +44,7 @@ const dailySaleSchema = new Schema({
   isDemo: { type: Boolean, default: false }
 }, { timestamps: true });
 dailySaleSchema.index({ owner: 1, product: 1, date: 1 }, { unique: true });
+dailySaleSchema.index({ owner: 1, date: 1 });
 export const DailySale = model('DailySale', dailySaleSchema);
 const forecastSchema = new Schema({
   owner, product: { type: Schema.Types.ObjectId, ref: 'Product', required: true },

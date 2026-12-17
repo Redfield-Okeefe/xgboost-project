@@ -125,4 +125,22 @@ test('replica set: auth, demo seed, stock consistency, isolation, actual XGBoost
  const evaluation=prediction.data.metrics.horizonBacktest;assert.equal(evaluation.available,true);assert.equal(evaluation.horizon,7);assert.equal(evaluation.xgboost.testCount,evaluation.baseline.testCount);
  const latest=await req('/forecast/latest?productId='+demo._id,{token});assert.equal(latest.status,200);assert.equal(latest.data._id,prediction.data._id);
  assert.equal((await req('/forecast/latest?productId='+demo._id,{token:bt})).data,null);
+ // New product identity checks, race safety, legacy compatibility and demo append.
+ const newProduct=(name,sku)=>({name,sku,category:'Minuman',price:7000,stock:20,minStock:5});
+ assert.equal((await req('/products',{method:'POST',token:bt,body:newProduct('  KOPI    SUSU ','OTHER-SKU')})).status,409);
+ assert.equal((await req('/products/'+p2.data._id,{method:'PATCH',token:bt,body:{name:'kopi susu'}})).status,409);
+ assert.equal((await req('/products/'+p1.data._id,{method:'PATCH',token:bt,body:{name:'Kopi Susu'}})).status,200);
+ const race=await Promise.all([req('/products',{method:'POST',token:bt,body:newProduct('Teh Race','RACE-1')}),req('/products',{method:'POST',token:bt,body:newProduct('teh  race','RACE-2')})]);
+ assert.deepEqual(race.map(x=>x.status).sort(),[201,409]);
+ await Product.create({...newProduct('Produk Lama','LEGACY-1'),owner:b.data.user.id});
+ assert.equal((await req('/products',{method:'POST',token:bt,body:newProduct('produk  lama','LEGACY-2')})).status,409);
+ const appended=await req('/demo/seed-90',{method:'POST',token:bt});
+ assert.equal(appended.status,201,JSON.stringify(appended.data));assert.equal(appended.data.products,10);assert.equal(appended.data.dailyRows,900);assert.equal(appended.data.transactions,900);
+ assert.equal((await req('/demo/seed-90',{method:'POST',token:bt})).status,409);
+ assert.equal((await req('/demo/status',{token:bt})).data.seeded90,true);
+ assert.equal(await Sale.countDocuments({owner:b.data.user.id,isDemo:false}),2);
+ assert.equal(await Sale.countDocuments({owner:b.data.user.id,isDemo:true}),900);
+ assert.equal(await Product.countDocuments({owner:b.data.user.id,demoBatch:'retail-90-v1'}),10);
+ assert.equal(await Product.countDocuments({owner,demoBatch:'retail-90-v1'}),0);
+
 });

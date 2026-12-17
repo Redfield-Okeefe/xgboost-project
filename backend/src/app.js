@@ -39,7 +39,7 @@ app.use((err,req,res,next)=>{
  if(err.type==='entity.parse.failed')return res.status(400).json({message:'Format JSON tidak valid.'});
  if(err.type==='entity.too.large')return res.status(413).json({message:'Ukuran permintaan terlalu besar.'});
  if([400,409,413,503].includes(err.statusCode))return res.status(err.statusCode).json({message:err.message});
- if(err.code===11000)return res.status(409).json({message:'SKU atau email telah digunakan.'});
+ if(err.code===11000)return res.status(409).json({message:err.keyPattern?.nameKey?'Nama produk sudah digunakan.':'SKU atau email telah digunakan.'});
  if(err.name==='ValidationError'||err.name==='CastError')return res.status(400).json({message:'Validasi data gagal.'});
  res.status(500).json({message:'Terjadi kesalahan pada server.'});
 });

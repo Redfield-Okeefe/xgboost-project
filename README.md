@@ -48,7 +48,7 @@ Panduan singkat dan script setup: [Local development & regression](docs/LOCAL_AT
 
 ```powershell
 atlas --version
-atlas auth login --authType UserAccount --profile salestra
+atlas auth login --authType UserAccount --profile salestra --output plaintext
 ```
 
 Tambahkan pengaturan berikut pada file `backend/.env` yang sudah ada (jangan mengganti konfigurasi database, JWT, atau Python yang lama). Isi Project ID dari pengaturan project Salestra di Atlas.
@@ -128,6 +128,15 @@ Buka **http://localhost:5173** di browser.
 ## Import data historis aktual (Fase 3B)
 
 Pada Laporan Penjualan, unduh template CSV, isi `date,sku,quantity,revenue` dengan total harian per produk, lalu preview dan konfirmasi. Produk harus sudah terdaftar. Histori tidak mengubah stok atau invoice, tidak menimpa tanggal yang ada, dan hanya memakai data akun yang login. Untuk prediksi dari histori impor, isi hari tanpa penjualan dengan nol yang terverifikasi dan lengkapi tanggal kosong; hari ini dikecualikan dari pelatihan. Lihat [panduan import](docs/HISTORY_IMPORT.md).
+
+## Fase 4B — Workspace refinement
+
+- Jalankan `npm install` di frontend setelah pull untuk memasang font Inter Variable yang dibundel lokal.
+- Tombol bulan/matahari mengubah tema, dan chevron pada desktop menutup/membuka sidebar. Preferensi disimpan di browser.
+- Sesi UI berakhir setelah 15 menit tanpa aktivitas, dengan peringatan setelah 14 menit; masa berlaku JWT server tetap 8 jam. Ini bukan pencabutan token server.
+- Dengan DEMO_MODE=true, pilih **Muat simulasi 90 hari** pada Ringkasan untuk menambahkan hingga 10 produk baru dan 900 catatan harian plus invoice simulasi yang setara. Data lama tetap ada. Nama/SKU yang bentrok dilewati; dataset hanya dapat dimuat sekali per akun.
+- Nama produk dibandingkan dengan normalisasi Unicode, kapitalisasi, dan spasi. Pemeriksaan produk lama serta indeks unik parsial menjaga data lama tanpa migrasi destruktif.
+- Filter periode grafik hanya memanggil endpoint tren; endpoint ringkasan memakai agregasi paralel dan indeks tanggal. Request baca biasa dibatasi 15 detik, sedangkan proses XGBoost dan seeding diberi waktu tersendiri.
 
 ## Struktur folder
 

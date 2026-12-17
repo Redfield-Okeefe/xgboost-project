@@ -9,14 +9,21 @@ export function authErrors(form,register){
  else if(register&&(form.password.length<8||new TextEncoder().encode(form.password).length>72))e.password='Password minimal 8 karakter dan maksimal 72 byte.';
  return e;
 }
-export function productErrors(form){
+export const productNameKey=value=>String(value??'').normalize('NFKC').trim().replace(/\s+/gu,' ').toLocaleLowerCase('id-ID');
+export function duplicateProductErrors(form,rows=[],exceptId){
+ const e={},others=rows.filter(p=>!exceptId||String(p._id)!==String(exceptId));
+ if(productNameKey(form.name)&&others.some(p=>productNameKey(p.name)===productNameKey(form.name)))e.name='Nama produk sudah digunakan.';
+ if(text(form.sku)&&others.some(p=>text(p.sku).toUpperCase()===text(form.sku).toUpperCase()))e.sku='SKU sudah digunakan.';
+ return e;
+}
+export function productErrors(form,rows=[],exceptId){
  const e={};
  if(text(form.name).length<2||text(form.name).length>120)e.name='Nama harus 2–120 karakter.';
  if(!text(form.sku)||text(form.sku).length>120||/[\x00-\x1f\x7f]/.test(text(form.sku)))e.sku='SKU wajib diisi, maksimal 120 karakter tanpa karakter kontrol.';
  if(!text(form.category)||text(form.category).length>80)e.category='Kategori wajib diisi, maksimal 80 karakter.';
  if(!Number.isFinite(number(form.price))||number(form.price)<0)e.price='Harga harus berupa angka nonnegatif.';
  for(const k of ['stock','minStock'])if(!integer(form[k]))e[k]='Masukkan bilangan bulat nonnegatif.';
- return e;
+ return {...e,...duplicateProductErrors(form,rows,exceptId)};
 }
 export function quantityError(q,stock){
  const n=number(q);

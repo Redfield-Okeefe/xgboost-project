@@ -5,8 +5,8 @@ export const apiConfigured = !pagesBuild || /^https:\/\/[^\s]+$/i.test(configure
 const suffix = pagesBuild ? ':' + import.meta.env.BASE_URL : '';
 export const tokenKey = 'umkm_token' + suffix;
 export const userKey = 'umkm_user' + suffix;
-export const api = axios.create({ baseURL: configuredURL || (pagesBuild ? '' : 'http://localhost:5000/api'), timeout: 100000 });
-api.interceptors.request.use(config=>{ if(!apiConfigured)return Promise.reject(new Error('API HTTPS belum dikonfigurasi untuk deployment ini. Jalankan aplikasi secara lokal atau hubungkan backend cloud.')); const token=localStorage.getItem(tokenKey);if(token)config.headers.Authorization=`Bearer ${token}`;return config; });
+export const api = axios.create({ baseURL: configuredURL || (pagesBuild ? '' : 'http://localhost:5000/api'), timeout: 15000 });
+api.interceptors.request.use(config=>{ if(!apiConfigured)return Promise.reject(new Error('API HTTPS belum dikonfigurasi untuk deployment ini. Jalankan aplikasi secara lokal atau hubungkan backend cloud.')); if(config.timeout===15000){const path=String(config.url||'');if(/forecast\/train|demo\/seed|history\/(import|preview)/.test(path))config.timeout=100000;else if(/\.csv/.test(path))config.timeout=60000;else if(config.method!=='get')config.timeout=30000;} const token=localStorage.getItem(tokenKey);if(token)config.headers.Authorization=`Bearer ${token}`;return config; });
 api.interceptors.response.use(r=>r,err=>{if(err.response?.status===401 && !String(err.config?.url).includes('/auth/login') && err.config?.headers?.Authorization===`Bearer ${localStorage.getItem(tokenKey)}`){localStorage.removeItem(tokenKey);localStorage.removeItem(userKey);window.dispatchEvent(new Event('umkm:session-expired'));}return Promise.reject(err);});
 export const errorMessage = e=>{
  const status=e?.response?.status;

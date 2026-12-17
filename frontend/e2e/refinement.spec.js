@@ -1,0 +1,52 @@
+import {test,expect} from '@playwright/test';
+const user={name:'Toko Demo',email:'demo@example.test'};
+const product={_id:'123',name:'Kopi Susu',sku:'KOP-01',category:'Minuman',price:12000,stock:15,minStock:5};
+async function setup(page){
+ const calls=[];
+ await page.addInitScript(u=>{if(!sessionStorage.getItem('mock-init')){sessionStorage.setItem('mock-init','1');localStorage.setItem('umkm_token','test-token');localStorage.setItem('umkm_user',JSON.stringify(u));localStorage.setItem('umkm_token:activity',String(Date.now()));}},user);
+ await page.route('**/api/**',async route=>{
+  const req=route.request(),url=new URL(req.url()),path=url.pathname.replace('/api','');
+  const headers={'access-control-allow-origin':'*','access-control-allow-headers':'authorization,content-type','access-control-allow-methods':'GET,POST,PATCH,DELETE,OPTIONS'};
+  if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
+  calls.push(path);
+  const data={'/auth/me':{user},'/analytics/summary':{products:1,stockUnits:15,lowStock:0,revenue30d:12000,sold30d:1,recentSales:[]},'/analytics/top-products':[{name:'Kopi Susu',units:1}],'/analytics/trend':[{date:'2026-12-16',revenue:12000}],'/demo/status':{enabled:true,seeded:false,seeded90:false},'/products':[product],'/demo/seed-90':{products:10,dailyRows:900,transactions:900}}[path]??[];
+  await route.fulfill({json:data,headers});
+ });
+ await page.goto('/');
+ await expect(page.getByRole('heading',{name:'Tren pendapatan'})).toBeVisible();
+ return calls;
+}
+test('theme, responsive navigation, demo and duplicate validation',async({page})=>{
+ const calls=await setup(page);
+ await expect(page.getByRole('button',{name:'Muat simulasi 90 hari'})).toBeVisible();
+ const count=calls.filter(p=>p==='/analytics/summary').length;
+ await page.getByRole('button',{name:'90 hari',exact:true}).click();
+ await expect.poll(()=>calls.filter(p=>p==='/analytics/trend').length).toBeGreaterThan(1);
+ expect(calls.filter(p=>p==='/analytics/summary').length).toBe(count);
+ await page.getByRole('button',{name:'Aktifkan mode malam'}).click();
+ await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
+ await page.reload();
+ await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
+ if(await page.getByRole('button',{name:'Tutup sidebar'}).isVisible()){
+  await page.getByRole('button',{name:'Tutup sidebar'}).click();
+  await expect(page.getByRole('button',{name:'Tampilkan sidebar'})).toBeVisible();
+  await page.getByRole('button',{name:'Tampilkan sidebar'}).click();
+ }else await page.getByRole('button',{name:'Buka menu'}).click();
+ await page.getByRole('link',{name:'Produk & Stok'}).click();
+ await expect(page.getByText('Kopi Susu',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Tambah Produk',exact:true}).click();
+ await page.getByRole('textbox',{name:'Nama produk'}).fill('  KOPI  SUSU  ');
+ await expect(page.getByRole('textbox',{name:'Nama produk'})).toHaveAttribute('aria-invalid','true');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
+});
+test('idle warning and automatic expiry',async({page})=>{
+ await page.clock.install();
+ await setup(page);
+ await page.clock.fastForward(14*60_000+2000);
+ await expect(page.getByText('Sesi akan berakhir',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Tetap masuk'}).click();
+ await expect(page.getByText('Sesi akan berakhir',{exact:true})).toHaveCount(0);
+ await page.clock.fastForward(15*60_000+2000);
+ await expect(page).toHaveURL(/\/login$/);
+ expect(await page.evaluate(()=>localStorage.getItem('umkm_token'))).toBeNull();
+});

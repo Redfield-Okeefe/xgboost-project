@@ -1,4 +1,6 @@
 import { Router } from 'express';
+import { productNameKey } from '../services/productIdentity.js';
+import { DEMO_BATCH, demoCatalog90, makeDemo90History } from '../services/demo90.js';
 import { auth } from '../middleware/auth.js';
 import { Product, Sale, DailySale, User } from '../models/index.js';
 import { transaction, conflict } from '../services/database.js';
@@ -13,14 +15,17 @@ const catalog=[
  {name:'Cookies Premium',sku:'SNK-006',category:'Snack',price:25000,stock:21,minStock:25,color:'#FEE2E2',baseline:12}
 ];
 function random(seed){const x=Math.sin(seed*78.233+12.345)*43758.5453;return x-Math.floor(x);}
-router.get('/status',wrap(async(req,res)=>res.json({enabled:process.env.DEMO_MODE==='true',seeded:!!await Product.exists({owner:req.userId,isDemo:true})})));
+router.get('/status',wrap(async(req,res)=>{
+ const [seeded,seeded90]=await Promise.all([Product.exists({owner:req.userId,isDemo:true}),Product.exists({owner:req.userId,demoBatch:DEMO_BATCH})]);
+ res.json({enabled:process.env.DEMO_MODE==='true',seeded:!!seeded,seeded90:!!seeded90});
+}));
 router.post('/seed',wrap(async(req,res)=>{
  if(process.env.DEMO_MODE!=='true')return res.status(403).json({message:'Mode data demo dinonaktifkan.'});
  const result=await transaction(async session=>{
   // Serialize seed requests for an account by locking its user document.
   await User.updateOne({_id:req.userId},{$set:{updatedAt:new Date()}},{session});
   if(await Product.exists({owner:req.userId}).session(session))throw conflict('Data produk sudah ada. Seed hanya untuk akun yang masih kosong.');
-  const items=await Product.insertMany(catalog.map(({baseline,...p})=>({...p,owner:req.userId,isDemo:true})),{session});
+  const items=await Product.insertMany(catalog.map(({baseline,...p})=>({...p,nameKey:productNameKey(p.name),owner:req.userId,isDemo:true})),{session});
   const today=dateKey(new Date()),end=Date.parse(today+'T00:00:00Z')-86400000,start=end-179*86400000;
   const bulk=[];
   for(let t=start;t<=end;t+=86400000){
@@ -42,6 +47,23 @@ router.post('/seed',wrap(async(req,res)=>{
    await DailySale.create([{owner:req.userId,product:p._id,date:today,quantity:qty,revenue,isDemo:true}],{session});
   }
   return {message:'Dataset sintetis 180 hari berhasil dibuat.',products:items.length,dailyRows:bulk.length,transactions:recent.length,from:new Date(start).toISOString().slice(0,10),to:new Date(end).toISOString().slice(0,10)};
+ });
+ res.status(201).json(result);
+}));
+router.post('/seed-90',wrap(async(req,res)=>{
+ if(process.env.DEMO_MODE!=='true')return res.status(403).json({message:'Mode data demo dinonaktifkan.'});
+ const result=await transaction(async session=>{
+  await User.updateOne({_id:req.userId},{$set:{updatedAt:new Date()}},{session});
+  if(await Product.exists({owner:req.userId,demoBatch:DEMO_BATCH}).session(session))throw conflict('Dataset simulasi 90 hari sudah dimuat.');
+  const existing=await Product.find({owner:req.userId}).select('name sku').session(session).lean();
+  const names=new Set(existing.map(p=>productNameKey(p.name))),skus=new Set(existing.map(p=>p.sku));
+  const available=demoCatalog90.filter(p=>!names.has(productNameKey(p.name))&&!skus.has(p.sku));
+  if(!available.length)throw conflict('Seluruh nama atau SKU simulasi sudah digunakan. Tidak ada data yang diubah.');
+  const items=await Product.insertMany(available.map(({baseline,...p})=>({...p,nameKey:productNameKey(p.name),owner:req.userId,isDemo:true,demoBatch:DEMO_BATCH})),{session});
+  const {daily,sales,from,to}=makeDemo90History(items,dateKey(new Date()),req.userId);
+  await DailySale.insertMany(daily,{session,ordered:true});
+  await Sale.insertMany(sales,{session,ordered:true});
+  return {products:items.length,dailyRows:daily.length,transactions:sales.length,skipped:demoCatalog90.length-items.length,from,to};
  });
  res.status(201).json(result);
 }));
