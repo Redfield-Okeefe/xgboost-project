@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import {publicSale} from '../services/invoice.js';
 import mongoose from 'mongoose';
 import { Product, DailySale, Sale } from '../models/index.js';
 import { auth } from '../middleware/auth.js';
@@ -15,7 +16,7 @@ router.get('/summary', wrap(async (req, res) => {
     DailySale.aggregate([{ $match: { owner, date: { $gte: from, $lte: today } } }, { $group: { _id: null, revenue: { $sum: '$revenue' }, sold: { $sum: '$quantity' } } }]),
     Sale.find(ownerFilter(req)).sort({ soldAt: -1 }).limit(6).lean()
   ]);
-  res.json({ products:inventory[0]?.products||0, lowStock:inventory[0]?.lowStock||0, stockUnits:inventory[0]?.stockUnits||0, revenue30d:last30[0]?.revenue||0, sold30d:last30[0]?.sold||0, recentSales });
+  res.json({ products:inventory[0]?.products||0, lowStock:inventory[0]?.lowStock||0, stockUnits:inventory[0]?.stockUnits||0, revenue30d:last30[0]?.revenue||0, sold30d:last30[0]?.sold||0, recentSales:recentSales.map(publicSale) });
 }));
 router.get('/trend', wrap(async (req, res) => {
   const days = [30,90,180].includes(Number(req.query.days)) ? Number(req.query.days) : 30;

@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import {newInvoice} from '../services/invoice.js';
 import { productNameKey } from '../services/productIdentity.js';
 import { DEMO_BATCH, demoCatalog90, makeDemo90History } from '../services/demo90.js';
 import { auth } from '../middleware/auth.js';
@@ -39,7 +40,7 @@ router.post('/seed',wrap(async(req,res)=>{
   await DailySale.insertMany(bulk,{session,ordered:true});
   // A sample of today's transactions, separate from the 180 complete historical days.
   const now=new Date(),recent=[];
-  for(let i=0;i<14;i++){const p=items[i%items.length],qty=1+i%4;recent.push({owner:req.userId,product:p._id,productName:p.name,sku:p.sku,quantity:qty,unitPrice:p.price,total:p.price*qty,soldAt:now,invoice:'DEMO-'+String(i+1).padStart(4,'0'),isDemo:true});}
+  for(let i=0;i<14;i++){const p=items[i%items.length],qty=1+i%4;recent.push({owner:req.userId,product:p._id,productName:p.name,sku:p.sku,quantity:qty,unitPrice:p.price,total:p.price*qty,soldAt:now,...newInvoice(),isDemo:true});}
   await Sale.insertMany(recent,{session});
   for(const p of items){
    const rows=recent.filter(s=>String(s.product)===String(p._id)),qty=rows.reduce((n,s)=>n+s.quantity,0),revenue=rows.reduce((n,s)=>n+s.total,0);

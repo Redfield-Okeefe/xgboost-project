@@ -16,3 +16,19 @@ test('90 history days reconcile with 900 tagged simulated invoices',()=>{
  assert.equal(new Set(daily.map(d=>d.date)).size,90);
  daily.forEach((d,i)=>{assert.equal(d.quantity,sales[i].quantity);assert.equal(d.revenue,sales[i].total);assert.ok(d.isDemo&&sales[i].isDemo);assert.equal(d.owner,'owner');});
 });
+
+test('invoice aliases retain legacy references and match the full immutable ID',async()=>{
+ const {invoiceNumber,newInvoice,publicSale,invoiceSearchClause}=await import('../src/services/invoice.js');
+ const a=newInvoice(),b=newInvoice();
+ assert.match(a.invoice,/^INV-[A-F0-9]{24}$/);
+ assert.notEqual(a.invoice,b.invoice);
+ const old={_id:a._id,invoice:'SIM90-20261216-010',isDemo:true,total:10000};
+ const view=publicSale(old);
+ assert.equal(view.invoice,invoiceNumber(a._id));
+ assert.equal(view.legacyInvoice,old.invoice);
+ assert.equal(old.invoice,'SIM90-20261216-010');
+ assert.equal(view.isDemo,true);
+ assert.equal(String(invoiceSearchClause(view.invoice,view.invoice)._id),String(a._id));
+ assert.ok(invoiceSearchClause('INV-','INV-').$expr);
+ assert.equal(invoiceSearchClause('Nasi Goreng','Nasi Goreng'),null);
+});

@@ -75,6 +75,14 @@ test('replica set: auth, demo seed, stock consistency, isolation, actual XGBoost
  }
  const report=await req('/sales?limit=100',{token:bt});assert.equal(report.status,200);assert.equal(report.data.length,2);
  assert.equal(report.data.reduce((n,s)=>n+s.total,0),1423000);
+ const legacy=report.data[0];assert.match(legacy.invoice,/^INV-[A-F0-9]{24}$/);
+ await Sale.updateOne({_id:legacy._id},{$set:{invoice:'INV-legacy-test-reference'}});
+ const canonical=await req('/sales/report?q='+legacy.invoice,{token:bt});assert.equal(canonical.data.summary.count,1);assert.equal(canonical.data.items[0].legacyInvoice,'INV-legacy-test-reference');
+ assert.equal((await req('/sales/report?q=INV-legacy-test-reference',{token:bt})).data.summary.count,1);
+ assert.equal((await req('/sales/report?q='+legacy.invoice.slice(0,15),{token:bt})).data.items.some(x=>x._id===legacy._id),true);
+ assert.equal((await req('/sales/report?q='+legacy.invoice,{token})).data.summary.count,0);
+ assert.match((await req('/sales/export.csv?q='+legacy.invoice,{token:bt})).data,/INV-legacy-test-reference/);
+ assert.equal((await Sale.findById(legacy._id)).invoice,'INV-legacy-test-reference');
  const paged=await req('/sales/report?size=1&page=1',{token:bt});assert.equal(paged.status,200);assert.equal(paged.data.items.length,1);assert.equal(paged.data.summary.count,2);assert.equal(paged.data.summary.revenue,1423000);assert.equal(paged.data.pages,2);
  const filteredReport=await req('/sales/report?q=Kopi&source=actual',{token:bt});assert.equal(filteredReport.data.summary.count,1);assert.equal(filteredReport.data.summary.revenue,595000);
  assert.equal((await req('/sales/report?q=Kopi',{token})).data.items.every(x=>String(x.owner)===owner),true);

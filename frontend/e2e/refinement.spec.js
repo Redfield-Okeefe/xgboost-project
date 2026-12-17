@@ -14,6 +14,11 @@ async function setup(page){
    const quantity=req.postDataJSON().quantity;inventory={...inventory,stock:inventory.stock-quantity};
    return route.fulfill({status:201,json:{stock:inventory.stock,sale:{_id:'sale-1',invoice:'INV-MOCK-1',productName:inventory.name,quantity,total:quantity*inventory.price,soldAt:'2026-12-16T01:00:00Z'}},headers});
   }
+  if(path==='/sales/report'){
+   const rows=[{_id:'111111111111111111111111',invoice:'INV-111111111111111111111111',legacyInvoice:'INV-legacy-actual',productName:'Kopi Susu',quantity:1,unitPrice:12000,total:12000,soldAt:'2026-12-16T01:00:00Z',isDemo:false},{_id:'222222222222222222222222',invoice:'INV-222222222222222222222222',legacyInvoice:'SIM90-20261216-001',productName:'Teh Melati',quantity:2,unitPrice:8000,total:16000,soldAt:'2026-12-16T01:00:00Z',isDemo:true}];
+   const source=url.searchParams.get('source');const items=rows.filter(x=>source==='demo'?x.isDemo:source==='actual'?!x.isDemo:true);
+   return route.fulfill({json:{items,summary:{count:items.length,revenue:items.reduce((a,x)=>a+x.total,0),units:items.reduce((a,x)=>a+x.quantity,0)},pages:1},headers});
+  }
   const data={'/auth/me':{user:second?laterUser:user},'/analytics/summary':{products:1,stockUnits:15,lowStock:0,revenue30d:12000,sold30d:1,recentSales:[]},'/analytics/top-products':[{name:'Kopi Susu',units:1}],'/analytics/trend':[{date:'2026-12-16',revenue:12000}],'/demo/status':{enabled:true,seeded:false,seeded90:false},'/products':second?[{...product,_id:'456',name:'Teh Akun Kedua'}]:[inventory],'/demo/seed-90':{products:10,dailyRows:900,transactions:900}}[path]??[];
   await route.fulfill({json:data,headers});
  });
@@ -93,4 +98,48 @@ test('shared cache, mutation consistency and session isolation',async({page})=>{
  await expect(page.getByText('Teh Akun Kedua',{exact:true})).toBeVisible();
  await expect(page.getByText('Kopi Susu',{exact:true})).toHaveCount(0);
  expect(calls.filter(p=>p==='/products').length).toBeGreaterThan(productCalls);
+});
+
+test('report controls, calendar, tab transition and invoice presentation',async({page},info)=>{
+ await setup(page);
+ async function nav(name){const trigger=page.getByRole('button',{name:'Buka menu'});if(await trigger.isVisible())await trigger.click();await page.getByRole('navigation',{name:'Menu utama'}).getByRole('link',{name,exact:true}).click()}
+ await nav('Laporan');
+ await expect(page.getByRole('heading',{name:'Riwayat transaksi'})).toBeVisible();
+ await expect(page.getByText('INV-111111111111111111111111',{exact:true})).toBeVisible();
+ await expect(page.getByText('INV-222222222222222222222222',{exact:true})).toBeVisible();
+ const source=page.getByRole('combobox',{name:'Sumber'});
+ await source.click();
+ await expect(page.getByRole('option',{name:'Simulasi'})).toBeVisible();
+ await page.screenshot({path:info.outputPath('report-dropdown.png')});
+ await page.getByRole('option',{name:'Simulasi'}).click();
+ await expect(source).toContainText('Simulasi');
+ const date=page.getByRole('button',{name:'Dari tanggal'});
+ await date.click();
+ await expect(page.getByRole('dialog',{name:'Kalender Dari tanggal'})).toBeVisible();
+ await page.screenshot({path:info.outputPath('report-calendar.png')});
+ await page.getByRole('button',{name:'Hari ini',exact:true}).click();
+ await expect(date).not.toContainText('Pilih tanggal');
+ await page.getByRole('button',{name:'Terapkan'}).click();
+ await expect(page.getByText('INV-111111111111111111111111',{exact:true})).toHaveCount(0);
+ await expect(page.getByText('INV-222222222222222222222222',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Histori harian'}).click();
+ await expect(page.locator('.report-tab-body')).toHaveCSS('animation-name','workspace-section-in');
+ await expect(page.getByRole('heading',{name:'Impor penjualan harian'})).toBeVisible();
+ await page.getByRole('button',{name:'Transaksi',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Riwayat transaksi'})).toBeVisible();
+ await expect(source).toContainText('Simulasi');
+ await page.getByRole('button',{name:'Reset'}).click();
+ await expect(source).toContainText('Semua');
+ await expect(date).toContainText('Pilih tanggal');
+ await page.getByRole('button',{name:'Aktifkan mode malam'}).click();
+ await source.click();
+ await expect(page.getByRole('option',{name:'Aktual'})).toBeVisible();
+ await page.keyboard.press('Escape');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
+ await nav('Produk & Stok');
+ await page.getByRole('button',{name:'Tambah Produk',exact:true}).click();
+ await page.getByRole('combobox',{name:'Kategori'}).click();
+ await expect(page.getByRole('option',{name:'Makanan'})).toBeVisible();
+ await page.getByRole('option',{name:'Makanan'}).click();
+ await expect(page.getByRole('combobox',{name:'Kategori'})).toContainText('Makanan');
 });

@@ -7,7 +7,7 @@
     "predev": "node scripts/sync-atlas-ip.js",
     "dev": "node --watch src/index.js",
     "start": "node src/index.js",
-    "check": "node --check src/index.js && node --check src/app.js && node --check src/services/database.js && node --check src/services/python.js && node --check src/routes/sales.js && node --check src/routes/demo.js && node --check src/routes/products.js && node --check src/routes/history.js && node --check src/services/historyCsv.js && node --check scripts/sync-atlas-ip.js && node --check src/services/productIdentity.js && node --check src/services/demo90.js && node --check src/routes/analytics.js",
+    "check": "node --check src/index.js && node --check src/app.js && node --check src/services/database.js && node --check src/services/python.js && node --check src/routes/sales.js && node --check src/routes/demo.js && node --check src/routes/products.js && node --check src/routes/history.js && node --check src/services/historyCsv.js && node --check scripts/sync-atlas-ip.js && node --check src/services/productIdentity.js && node --check src/services/demo90.js && node --check src/routes/analytics.js && node --check src/services/invoice.js",
     "test": "node --test tests/*.test.js",
     "atlas:sync": "node scripts/sync-atlas-ip.js"
   },

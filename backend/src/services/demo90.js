@@ -1,3 +1,4 @@
+import {newInvoice} from './invoice.js';
 export const DEMO_BATCH = 'retail-90-v1';
 export const demoCatalog90 = [
   ['Air Mineral 600 ml','Minuman',5000,160,25,28],
@@ -25,7 +26,7 @@ export function makeDemo90History(items, today, owner) {
       const quantity=Math.max(1,Math.round(base*(dt.getUTCDay()%6===0?1.25:1)*(0.75+noise(d*37+i*13)*0.5)*(1+d/450)));
       const revenue=quantity*p.price;
       daily.push({owner,product:p._id,date,quantity,revenue,isDemo:true});
-      sales.push({owner,product:p._id,productName:p.name,sku:p.sku,quantity,unitPrice:p.price,total:revenue,soldAt:new Date(date+'T10:00:00+07:00'),invoice:'SIM90-'+date.replaceAll('-','')+'-'+String(i+1).padStart(3,'0'),isDemo:true});
+      sales.push({owner,product:p._id,productName:p.name,sku:p.sku,quantity,unitPrice:p.price,total:revenue,soldAt:new Date(date+'T10:00:00+07:00'),...newInvoice(),isDemo:true});
     }
   }
   return {daily,sales,from:new Date(start).toISOString().slice(0,10),to:new Date(start+89*dayMs).toISOString().slice(0,10)};
