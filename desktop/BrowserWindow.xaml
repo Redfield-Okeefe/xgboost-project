@@ -1,0 +1,43 @@
+<Window x:Class="SalestraLab.BrowserWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:edge="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+ Title="Salestra  /  Browser uji" WindowState="Maximized" Width="1200" Height="740" MinWidth="830" MinHeight="570"
+ FontFamily="Segoe UI" FontSize="14" Background="{DynamicResource Bg}" Loaded="Start" Closed="Finish">
+ <DockPanel>
+  <Border Background="#112F33" DockPanel.Dock="Top" Padding="14,6">
+   <DockPanel LastChildFill="True">
+    <TextBlock Foreground="White" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" Text="Salestra" Margin="0,0,18,0"/>
+    <Button Content="Eksperimen" DockPanel.Dock="Right" Click="Back" Background="#28484E"/>
+    <Button Content="Hubungkan" DockPanel.Dock="Right" Click="Connect" x:Name="Link"/>
+    <ComboBox DockPanel.Dock="Right" x:Name="Mode" MinWidth="165" VerticalAlignment="Center" Margin="0,0,10,0" SelectedIndex="0">
+     <ComboBoxItem Content="Simulasi lokal"/><ComboBoxItem Content="API lokal"/>
+    </ComboBox>
+    <TextBox Padding="10,6" VerticalContentAlignment="Center" VerticalAlignment="Center" x:Name="Address" Text="http://localhost:5173" Margin="0,0,12,0" BorderThickness="0" Height="36" ToolTip="Alamat Vite lokal"/>
+   </DockPanel>
+  </Border>
+  <Border Width="316" DockPanel.Dock="Right" Background="{DynamicResource Paper}" BorderThickness="1,0,0,0" BorderBrush="{DynamicResource Edge}" Padding="16,12">
+   <DockPanel>
+    <StackPanel DockPanel.Dock="Top">
+     <DockPanel><TextBlock Text="Pengujian" Style="{StaticResource H}" VerticalAlignment="Center"/>
+      <Button Content="Pilih proyek" Click="Pick" x:Name="Folder" Padding="10,6" Margin="0,0,0,6" HorizontalAlignment="Right"/></DockPanel>
+     <TextBlock x:Name="Project" Style="{StaticResource Note}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+     <ComboBox x:Name="Scripts" DisplayMemberPath="Name" Margin="0,0,0,8"/>
+     <TextBox x:Name="Product" ToolTip="Nama produk persis. Kosong berarti produk pertama." Padding="6" Visibility="Collapsed" Margin="0,0,0,6"/>
+     <CheckBox x:Name="Watch" Content="Uji ulang saat kode disimpan" Foreground="{DynamicResource Ink}" Checked="ToggleWatch" Unchecked="ToggleWatch" Margin="0,2,0,6"/>
+     <TextBlock x:Name="Hint" Text="Simulasi memakai data fiktif selama 180 hari. Jalankan Vite di folder frontend." Style="{StaticResource Note}"/>
+     <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <Button Content="Jalankan bot" x:Name="Run" Click="RunClick"/>
+      <Button Grid.Column="1" Content="Hentikan" Background="#AD423B" IsEnabled="False" Click="StopClick" x:Name="Stop" Margin="0,4"/>
+     </Grid>
+     <ProgressBar x:Name="Bar" Height="4" Margin="0,8" BorderThickness="0" Background="{DynamicResource Edge}" Foreground="#188371"/>
+     <TextBlock x:Name="State" FontWeight="SemiBold" Margin="0,2,0,6" Text="Menyiapkan browser"/>
+    </StackPanel>
+    <Button DockPanel.Dock="Bottom" Content="Buka bukti pengujian" Click="Evidence" Background="#31535A" Margin="0,6,0,0"/>
+    <TextBox x:Name="Events" FontFamily="Segoe UI" FontSize="13" TextWrapping="Wrap" IsReadOnly="True" Foreground="{DynamicResource Ink}" Background="Transparent" BorderThickness="0" VerticalScrollBarVisibility="Auto"/>
+   </DockPanel>
+  </Border>
+  <Grid ClipToBounds="True">
+   <TextBlock x:Name="Empty" Text="Hubungkan ke Salestra lokal" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="18" Margin="22"/>
+   <edge:WebView2 x:Name="View"/>
+  </Grid>
+ </DockPanel>
+</Window>

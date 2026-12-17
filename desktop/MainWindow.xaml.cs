@@ -60,6 +60,12 @@ public partial class MainWindow : Window
             cmd.ExecuteNonQuery();
             ReloadHistory();
             ApplyTheme(File.Exists(Path.Combine(root,"dark")));
+            if(!smoke) {
+                var verify=Environment.GetCommandLineArgs().Contains("--browser-smoke");
+                var window=new BrowserWindow(root,verify){Owner=this};
+                window.ShowDialog();
+                if(verify) Application.Current.Shutdown(window.Passed ? 0 : 4);
+            }
             if(smoke) {
                 await Execute(Config());
                 var good=active!=null && cases.Length==6 && History.Items.Count==1 && Chart.Children.Count>0;
@@ -71,6 +77,8 @@ public partial class MainWindow : Window
             RunButton.IsEnabled=false;
         }
     }
+
+    void OpenBrowser(object sender,RoutedEventArgs e) => new BrowserWindow(root,false){Owner=this}.ShowDialog();
 
     SqliteConnection Database()
     {

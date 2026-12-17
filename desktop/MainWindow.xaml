@@ -14,6 +14,7 @@
      <TextBlock x:Name="ResourcesText" Foreground="White" Margin="10,0,0,12" FontSize="12" Text="Siap"/>
      <Button x:Name="Theme" Style="{StaticResource Nav}" Click="ToggleTheme" Content="Mode malam"/>
     </StackPanel>
+    <Button DockPanel.Dock="Top" Content="Browser uji" Click="OpenBrowser"/>
     <StackPanel x:Name="Nav">
      <Button Tag="0" Style="{StaticResource Nav}" Content="Eksperimen" Click="Navigate"/>
      <Button Tag="1" Style="{StaticResource Nav}" Content="Hasil &amp; grafik" Click="Navigate"/>
