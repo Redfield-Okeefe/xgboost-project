@@ -4,7 +4,10 @@ import {api,errorMessage,int,money} from '../lib/api';
 import {Notice} from './UI';
 import './history-import.css';
 
+import {useQueryClient} from '@tanstack/react-query';
+import {invalidateGroups,keys} from '../lib/queries';
 export default function HistoryImport(){
+ const client=useQueryClient();
  const [csv,setCsv]=useState(''),[name,setName]=useState(''),[preview,setPreview]=useState(null);
  const [busy,setBusy]=useState(''),[notice,setNotice]=useState(null),[confirmed,setConfirmed]=useState(false);
  const fileInput=useRef(null),commitLock=useRef(false);
@@ -30,6 +33,7 @@ export default function HistoryImport(){
   setBusy('import');setNotice(null);
   try{
    const {data}=await api.post('/history/import',{csv,fingerprint:preview.fingerprint});
+   void invalidateGroups(client,keys.analytics,keys.forecasts);
    setNotice({type:'success',message:data.inserted+' baris disimpan, '+data.duplicates+' baris identik dilewati. Data siap digunakan untuk prediksi setelah memenuhi syarat.'});
    setCsv('');setName('');if(fileInput.current)fileInput.current.value='';
   }catch(err){setNotice({type:'error',message:errorMessage(err)})}

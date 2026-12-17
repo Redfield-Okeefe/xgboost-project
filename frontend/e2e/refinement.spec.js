@@ -2,14 +2,19 @@ import {test,expect} from '@playwright/test';
 const user={name:'Toko Demo',email:'demo@example.test'};
 const product={_id:'123',name:'Kopi Susu',sku:'KOP-01',category:'Minuman',price:12000,stock:15,minStock:5};
 async function setup(page){
- const calls=[];
+ const calls=[];let inventory={...product},second=false;const laterUser={name:"Toko Kedua",email:"second@example.test"};
  await page.addInitScript(u=>{if(!sessionStorage.getItem('mock-init')){sessionStorage.setItem('mock-init','1');localStorage.setItem('umkm_token','test-token');localStorage.setItem('umkm_user',JSON.stringify(u));localStorage.setItem('umkm_token:activity',String(Date.now()));}},user);
  await page.route('**/api/**',async route=>{
   const req=route.request(),url=new URL(req.url()),path=url.pathname.replace('/api','');
   const headers={'access-control-allow-origin':'*','access-control-allow-headers':'authorization,content-type','access-control-allow-methods':'GET,POST,PATCH,DELETE,OPTIONS'};
   if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
   calls.push(path);
-  const data={'/auth/me':{user},'/analytics/summary':{products:1,stockUnits:15,lowStock:0,revenue30d:12000,sold30d:1,recentSales:[]},'/analytics/top-products':[{name:'Kopi Susu',units:1}],'/analytics/trend':[{date:'2026-12-16',revenue:12000}],'/demo/status':{enabled:true,seeded:false,seeded90:false},'/products':[product],'/demo/seed-90':{products:10,dailyRows:900,transactions:900}}[path]??[];
+  if(path==='/auth/login'){second=true;return route.fulfill({json:{token:'second-token',user:laterUser},headers});}
+  if(path==='/sales'&&req.method()==='POST'){
+   const quantity=req.postDataJSON().quantity;inventory={...inventory,stock:inventory.stock-quantity};
+   return route.fulfill({status:201,json:{stock:inventory.stock,sale:{_id:'sale-1',invoice:'INV-MOCK-1',productName:inventory.name,quantity,total:quantity*inventory.price,soldAt:'2026-12-16T01:00:00Z'}},headers});
+  }
+  const data={'/auth/me':{user:second?laterUser:user},'/analytics/summary':{products:1,stockUnits:15,lowStock:0,revenue30d:12000,sold30d:1,recentSales:[]},'/analytics/top-products':[{name:'Kopi Susu',units:1}],'/analytics/trend':[{date:'2026-12-16',revenue:12000}],'/demo/status':{enabled:true,seeded:false,seeded90:false},'/products':second?[{...product,_id:'456',name:'Teh Akun Kedua'}]:[inventory],'/demo/seed-90':{products:10,dailyRows:900,transactions:900}}[path]??[];
   await route.fulfill({json:data,headers});
  });
  await page.goto('/');
@@ -49,4 +54,43 @@ test('idle warning and automatic expiry',async({page})=>{
  await page.clock.fastForward(15*60_000+2000);
  await expect(page).toHaveURL(/\/login$/);
  expect(await page.evaluate(()=>localStorage.getItem('umkm_token'))).toBeNull();
+});
+
+test('shared cache, mutation consistency and session isolation',async({page})=>{
+ const calls=await setup(page);
+ async function nav(name){const trigger=page.getByRole('button',{name:'Buka menu'});if(await trigger.isVisible())await trigger.click();await page.getByRole('navigation',{name:'Menu utama'}).getByRole('link',{name,exact:true}).click()}
+ const initialTrend=calls.filter(p=>p==='/analytics/trend').length;
+ await page.getByRole('button',{name:'90 hari',exact:true}).click();
+ await expect.poll(()=>calls.filter(p=>p==='/analytics/trend').length).toBeGreaterThan(initialTrend);
+ const trendCount=calls.filter(p=>p==='/analytics/trend').length;
+ await page.getByRole('button',{name:'30 hari',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Tren pendapatan'})).toBeVisible();
+ await nav('Produk & Stok');
+ await expect(page.getByRole('heading',{name:'Produk & Stok',exact:true})).toBeVisible();
+ await expect(page.getByText('Kopi Susu',{exact:true})).toBeVisible();
+ const productCalls=calls.filter(p=>p==='/products').length;
+ await nav('Transaksi');
+ await expect(page.getByText('15 stok',{exact:true})).toBeVisible();
+ expect(calls.filter(p=>p==='/products').length).toBe(productCalls);
+ await page.getByLabel('Jumlah terjual').fill('2');
+ await page.getByRole('button',{name:'Simpan Transaksi'}).click();
+ await expect(page.getByText('13 stok',{exact:true})).toBeVisible();
+ await nav('Produk & Stok');
+ await expect(page.getByRole('heading',{name:'Produk & Stok',exact:true})).toBeVisible();
+ await expect(page.getByText('13',{exact:true})).toBeVisible();
+ expect(calls.filter(p=>p==='/products').length).toBe(productCalls);
+ expect(calls.filter(p=>p==='/analytics/trend').length).toBe(trendCount);
+ const menu=page.getByRole('button',{name:'Buka menu'});if(await menu.isVisible())await menu.click();
+ await page.getByRole('button',{name:'Keluar akun'}).click();
+ await page.getByRole('button',{name:'Ya, keluar'}).click();
+ await expect(page).toHaveURL(/\/login$/);
+ await page.getByLabel('Alamat email').fill('second@example.test');
+ await page.getByLabel('Password',{exact:true}).fill('Password123!');
+ await page.getByRole('button',{name:'Masuk ke dashboard'}).click();
+ await expect(page.getByRole('heading',{name:'Ringkasan',exact:true})).toBeVisible();
+ await nav('Produk & Stok');
+ await expect(page.getByRole('heading',{name:'Produk & Stok',exact:true})).toBeVisible();
+ await expect(page.getByText('Teh Akun Kedua',{exact:true})).toBeVisible();
+ await expect(page.getByText('Kopi Susu',{exact:true})).toHaveCount(0);
+ expect(calls.filter(p=>p==='/products').length).toBeGreaterThan(productCalls);
 });

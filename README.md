@@ -223,3 +223,9 @@ Lihat `docs/TESTING_CHECKLIST.md` untuk daftar pengujian integrasi yang harus di
 ## Perubahan selama development dan BAB III
 
 Setelah hasil implementasi diverifikasi, sinkronkan khususnya bagian **3.3 (Prototype), 3.4 (Arsitektur dan database), 3.5 (XGBoost), dan 3.6 (MAPE serta black-box)**. Jangan menuliskan hasil MAPE pada proposal sebagai hasil nyata sebelum pengujian di lingkungan pengguna dilakukan.
+
+### Cache data frontend (TanStack Query)
+
+React + Vite tetap menjadi fondasi frontend. TanStack Query v5 mengelola data GET yang digunakan oleh Ringkasan, Produk, Transaksi, Laporan, Prediksi dan Pengaturan. Katalog produk dibagikan antarsesi halaman, grafik dan laporan memakai key berdasarkan filter, data segar digunakan ulang selama 30 detik (health 10 detik), cache tidak aktif dibuang setelah lima menit. Tidak ada polling atau penyimpanan cache data pengguna ke localStorage. Logout, timeout, ataupun pergantian token menghasilkan QueryClient baru; permintaan GET lama dibatalkan. Mutasi tetap memakai Axios tanpa auto-retry, dengan cache diperbarui dari respons server dan invalidasi kelompok yang terdampak. Untuk data eksternal yang berubah, refetch saat fokus/reconnect atau tombol Perbarui tersedia. Perubahan ini tidak mengganti backend, MongoDB Atlas, ataupun XGBoost.
+
+Referensi: [TanStack Query](https://github.com/TanStack/query), [query keys](https://tanstack.com/query/latest/docs/framework/react/guides/query-keys), [invalidation](https://tanstack.com/query/latest/docs/framework/react/guides/query-invalidation), [cancellation](https://tanstack.com/query/latest/docs/framework/react/guides/query-cancellation).
