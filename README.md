@@ -285,3 +285,41 @@ Hasil JSON, CSV, dan Excel tersimpan otomatis di `testing_lab/runs/<timestamp>/`
 ### Bukti eksperimen awal (17 Desember 2026)
 
 Pada run lokal sintetis 162 skenario: 162 selesai, 0 error, 18 holdout internal tidak tersedia, 6/6 validasi lulus. Waktu total 71,36 detik pada lingkungan pengujian. Pada data masa depan sintetis, XGBoost terpilih memiliki MAE lebih rendah dari baseline dalam 97 skenario, lebih tinggi dalam 65. Rata-rata MAE per skenario (bobot sama) XGBoost 8,29 unit vs baseline 5,47 unit. Model terutama tertinggal pada pola naik dan turun; hasil ini tidak membuktikan keunggulan XGBoost pada data nyata. Tidak ada perubahan konfigurasi produksi berdasarkan hasil tersebut.
+
+## Fase 6D–6F & 7 — Testing Lab untuk Windows x64
+
+Aplikasi WPF menjalankan mesin lokal Python sebagai proses terpisah. Paket portable mencakup .NET, Python, dan library numerik. Buka tab **Actions → Salestra Windows desktop** pada GitHub, pilih build berhasil dan unduh artefak **SalestraLab-Windows-x64**. Ekstrak semua file ke folder pendek lalu jalankan `SalestraLab.exe`. Jangan menjalankan executable di dalam ZIP. Paket belum ditandatangani secara digital.
+
+- **Cepat** menjalankan enam pola, 90 hari dan horizon 7. **Lengkap** menjalankan 162 kombinasi seperti Fase 6. **Kustom** menerima pilihan pola, durasi, horizon, dan seed. **Impor CSV** menguji satu produk per file, maksimal 2 MB dan 1.800 hari, kolom `date,quantity`, tanggal YYYY-MM-DD dan jumlah bulat nonnegatif. Hari tanpa penjualan diisi nol hanya bila dikonfirmasi. Tanggal tidak boleh lompat atau duplikat. Minimal 90 hari ditambah horizon yang ditahan.
+- Pengujian diproses berurutan. Batas waktu berlaku untuk keseluruhan eksperimen. Hentikan membatalkan proses, Ulangi menjalankan konfigurasi terakhir. Saat mengulang CSV, file pada jalur yang sama dibaca kembali. CPU/RAM yang ditampilkan merupakan konsumsi proses Python.
+- **Hasil & grafik** memuat MAE, RMSE, MAPE, WAPE dan data harian untuk model Fase 6, Fase 7, dan baseline yang mengulang tujuh hari terakhir. MAE dan RMSE dalam unit. **Laporan** menyediakan CSV, Excel dan JSON. Riwayat SQLite dan file lengkap disimpan di `%LOCALAPPDATA%\SalestraLab`. CSV yang diimpor dapat direkonstruksi dari laporan JSON. Folder ini tidak dienkripsi oleh aplikasi.
+- Model Fase 7 menambahkan satu kandidat yang mengestimasi tren linear dengan kuadrat terkecil pada data latih dan menggunakan XGBoost untuk memprediksi selisih harian dari tren tersebut. Lag dan rata-rata bergerak disesuaikan terhadap tren dari periode yang sama. Model ini dipilih hanya bila mengungguli kandidat sebelumnya dalam validasi waktu. Setiap lipatan mengestimasi ulang tren hanya berdasarkan data yang telah diketahui. Gain hanya menjelaskan bagian pohon. Ekstrapolasi dapat meleset bila tren berbalik atau ada perubahan pola mendadak.
+- Evaluasi berpasangan menggunakan **histori dan target masa depan yang sama**. Kolom `external_previous_mae` berarti konfigurasi pemenang Fase 6, `external_selected_mae` pemenang Fase 7, dan `external_baseline_mae` baseline mingguan. Kolom `holdout_original_mae` hanya untuk satu konfigurasi XGBoost awal pada holdout internal. Data simulasi memakai generator yang sama dengan Fase 6. Variasi seed menguji sampel acak lain dari generator tersebut.
+- Build sumber di Windows x64 memerlukan .NET SDK 10 dan Python 3.12 x64 sebagai `python`. Dari root jalankan `./desktop/Build.ps1` dengan PowerShell. Skrip menguji mesin terpaket dan menjalankan WPF memakai `--smoke` untuk memverifikasi enam skenario, grafik, dan SQLite. Untuk pengembangan tanpa bundel, instal dependensi di virtual environment dan set `SALESTRA_PYTHON` ke lokasi python.exe sebelum menjalankan `dotnet run --project desktop`.
+
+### Reproduksi dari CLI
+
+```powershell
+python -m testing_lab.desktop --mode full --out testing_lab/runs/paired
+python -m testing_lab.desktop --mode custom --pattern growth --days 365 --horizon 30 --seed 101 --out testing_lab/runs/growth
+python -m testing_lab.desktop --csv penjualan.csv --horizon 14 --out testing_lab/runs/csv-14
+```
+
+Gunakan direktori keluaran baru untuk setiap pengujian. CLI membutuhkan dependensi dari `testing_lab/requirements.txt` atau `desktop/runtime.txt`.
+
+### Hasil Fase 7 pada data sintetis (17 Desember 2026)
+
+Pengujian berpasangan menjalankan kedua versi dengan histori sama. Semua 162 skor eksternal Fase 6 dari putaran pertama cocok dengan laporan referensi. Putaran kedua memakai 162 skenario dengan seed lain tanpa mengganti generator maupun parameter. Rata-rata di bawah memberi bobot sama pada setiap skenario, berdasarkan MAE yang dibulatkan dua desimal.
+
+| Seed | MAE Fase 6 | MAE Fase 7 | MAE mingguan | Penurunan MAE terhadap Fase 6 |
+|---|---:|---:|---:|---:|
+| 11, 42, 73 | 8,29 | 4,66 | 5,47 | 43,72% |
+| 101, 202, 303 | 8,35 | 4,76 | 5,80 | 42,93% |
+
+Untuk 162 skenario awal, 80 membaik, 63 tetap, dan 19 memburuk. Pada 162 skenario tambahan, 82 membaik, 64 tetap, dan 16 memburuk. Pada tren menurun, baseline mingguan masih lebih baik dari Fase 7 (MAE 2,26 vs 2,72 pada putaran pertama dan 2,78 vs 4,13 pada putaran kedua). Ada 18 skenario per putaran dengan 90 hari histori dan horizon 30 yang tidak mempunyai blok holdout internal lengkap. Evaluasi eksternal tetap tersedia karena target tambahan disisihkan sejak awal. Data nyata perlu diuji secara terpisah.
+
+Untuk mengulang seed tambahan dalam satu eksekusi dari root repository, gunakan direktori keluaran kosong dan jalankan:
+
+```powershell
+python -c "from testing_lab.engine import build_scenarios,run_suite,write_report; write_report(run_suite(build_scenarios(seeds=[101,202,303]),compare=True),'testing_lab/runs/fresh')"
+```

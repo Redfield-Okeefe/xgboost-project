@@ -135,6 +135,10 @@ test('report controls, calendar, tab transition and invoice presentation',async(
  await source.click();
  await expect(page.getByRole('option',{name:'Aktual'})).toBeVisible();
  await page.keyboard.press('Escape');
+ // Wait for Radix to restore focus and remove aria-hidden on the workspace.
+ await expect(source).toHaveAttribute('aria-expanded','false');
+ await expect(source).toBeFocused();
+ if(page.viewportSize().width<1024)await expect(page.getByRole('button',{name:'Buka menu'})).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
  await nav('Produk & Stok');
  await page.getByRole('button',{name:'Tambah Produk',exact:true}).click();
