@@ -37,6 +37,7 @@ public partial class BrowserWindow : Window
         results=Path.Combine(root,"browser");
         InitializeComponent();
         View.Visibility=Visibility.Hidden;
+        if(smoke) {WindowState=WindowState.Normal;Width=1640;Height=860;}
         debounce.Tick+=async (_,_)=>{
             debounce.Stop();
             if(Watch.IsChecked!=true || closed)return;
@@ -45,6 +46,9 @@ public partial class BrowserWindow : Window
         };
         Mode.SelectionChanged+=(_,_)=>{
             bool live=Mode.SelectedIndex==1;
+            View.Visibility=Visibility.Hidden;
+            Empty.Text="Klik Hubungkan untuk berpindah mode.";
+            State.Text="Menunggu koneksi";
             Watch.IsChecked=false;
             Watch.IsEnabled=!live && project!=null;
             Product.Visibility=live?Visibility.Visible:Visibility.Collapsed;
@@ -133,6 +137,10 @@ public partial class BrowserWindow : Window
             Controls(true);
             if(smoke) {
                 await Execute();
+                if(Passed) {
+                    Scripts.SelectedItem=Scripts.Items.OfType<Plan>().First(x=>x.Steps.Contains("forecast:30"));
+                    await Execute();
+                }
                 if(Passed) {
                     Scripts.SelectedItem=Scripts.Items.OfType<Plan>().First(x=>x.Steps[0]=="mobile");
                     await Execute();
@@ -225,7 +233,7 @@ public partial class BrowserWindow : Window
                 source=Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(api.Model)));
                 Log((project==null?"Bawaan":"Proyek")+" · "+source[..10]);
             } else {
-                if(!api.Live || api.Site!=new Uri(Address.Text.Trim()) || !Uri.TryCreate(page!.Url,UriKind.Absolute,out var at) ||
+                if(View.Visibility!=Visibility.Visible || !api.Live || api.Site!=new Uri(Address.Text.Trim()) || !Uri.TryCreate(page!.Url,UriKind.Absolute,out var at) ||
                     at.Authority!=api.Site.Authority)throw new InvalidOperationException("Klik Hubungkan, lalu masuk manual.");
                 if(steps.Any(x=>x.StartsWith("forecast:")) &&
                     MessageBox.Show(this,"Pelatihan akan menyimpan hasil di backend akun yang aktif. Lanjutkan?",
@@ -234,7 +242,10 @@ public partial class BrowserWindow : Window
             }
             api.Token=token;
             var bot=new BrowserBot(page!,api,api.Live?Product.Text.Trim():"",Log,token);
-            Log(plan.Name+" · "+await page!.EvaluateAsync<int>("innerWidth")+" px");
+            int width=await page!.EvaluateAsync<int>("innerWidth");
+            Log(plan.Name+" · "+width+" px");
+            if(smoke && (mobile ? width!=390 : width<1024))throw new InvalidDataException("Lebar uji tidak sesuai.");
+            if(mobile && width!=390)throw new InvalidDataException("Lebar berbeda. Atur ulang zoom browser.");
             int i=0;
             foreach(var step in steps) {
                 current=step;
@@ -245,6 +256,9 @@ public partial class BrowserWindow : Window
                 Bar.Value=i;
                 Log("Lulus · "+step);
             }
+            token.ThrowIfCancellationRequested();
+            if(source!=null && source!=Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(api.Model))))
+                throw new InvalidDataException("Model berubah selama pengujian. Jalankan ulang.");
             Passed=true;
             status="Lulus";
         }catch(OperationCanceledException){

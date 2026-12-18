@@ -200,7 +200,18 @@ public partial class MainWindow : Window
             RedirectStandardOutput=true,RedirectStandardError=true,
             StandardOutputEncoding=Encoding.UTF8,StandardErrorEncoding=Encoding.UTF8
         };
-        foreach(var arg in new[]{"-X","utf8","-B","-m","testing_lab.desktop","--out",folder,"--mode",
+        var settings=Path.Combine(root,"project.txt");
+        string? project=null;
+        try {
+            if(!smoke && File.Exists(settings))project=File.ReadAllText(settings);
+            if(project!=null && !File.Exists(Path.Combine(project,"backend","ml","forecast.py"))) {
+                Status.Text="Folder proyek tidak tersedia. Pilih ulang proyek di Browser uji.";return;
+            }
+        }catch(Exception ex){Status.Text=ex.Message;return;}
+        foreach(var arg in new[]{"-X","utf8","-B","-m",project==null?"testing_lab.desktop":"testing_lab.live"})
+            start.ArgumentList.Add(arg);
+        if(project!=null)start.ArgumentList.Add(project);
+        foreach(var arg in new[]{"--out",folder,"--mode",
             config.Mode==0?"quick":config.Mode==1?"full":"custom","--pattern",config.Pattern,
             "--days",config.Days.ToString(),"--seed",config.Seed.ToString(),"--horizon",config.Horizon.ToString()})
             start.ArgumentList.Add(arg);
@@ -212,6 +223,7 @@ public partial class MainWindow : Window
         StopButton.IsEnabled=true;
         last=config;
         Log.Clear(); Progress.Value=0;Status.Text="Menyiapkan Python dan XGBoost…";
+        Append(project==null?"Model bawaan":"Model proyek · "+project);
         Append(Status.Text);
         child=new Process{StartInfo=start};
         try {

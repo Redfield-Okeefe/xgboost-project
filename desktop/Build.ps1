@@ -14,7 +14,7 @@ Copy-Item desktop/python312._pth $py -Force
 Copy-Item desktop/BACA-DULU.txt $destination
 python -m pip install --no-compile --only-binary=:all: --target "$py/Lib/site-packages" -r desktop/runtime.txt
 if ($LASTEXITCODE) { throw "Instalasi mesin Python gagal." }
-& "$py/python.exe" -B -m testing_lab.desktop --mode custom --out "$env:TEMP/lab-$([Guid]::NewGuid())"
+& "$py/python.exe" -B -m testing_lab.live "$((Get-Location).Path)" --mode custom --out "$env:TEMP/lab-$([Guid]::NewGuid())"
 if ($LASTEXITCODE) { throw "Pengujian mesin gagal." }
 $process = Start-Process "$destination/SalestraLab.exe" -ArgumentList "--smoke" -PassThru
 if (-not $process.WaitForExit(180000)) { $process.Kill(); throw "Pengujian desktop melewati batas waktu." }

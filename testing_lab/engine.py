@@ -12,7 +12,7 @@ import time
 import numpy as np
 import pandas as pd
 
-from backend.ml.forecast import train, error_metrics
+from backend.ml.forecast import train, error_metrics, __file__ as model_path
 
 PATTERNS = {
     "stable": "Stabil",
@@ -149,7 +149,7 @@ def run_suite(cases, progress=None, *, compare=False, imported=None):
         if progress:
             progress(i,len(cases),result)
     checks=edge_checks()
-    source=Path(__file__).resolve().parents[1]/"backend/ml/forecast.py"
+    source=Path(model_path)
     return {"metadata":{"source":"csv" if imported else "synthetic","start_date":imported[0]["date"] if imported else START_DATE.isoformat(),
                         "created_utc":datetime.now(timezone.utc).isoformat(),
                         "forecast_sha256":hashlib.sha256(source.read_bytes()).hexdigest(),
