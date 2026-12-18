@@ -37,7 +37,6 @@ public partial class BrowserWindow : Window
         results=Path.Combine(root,"browser");
         InitializeComponent();
         View.Visibility=Visibility.Hidden;
-        if(smoke) {WindowState=WindowState.Normal;Width=1640;Height=860;}
         debounce.Tick+=async (_,_)=>{
             debounce.Stop();
             if(Watch.IsChecked!=true || closed)return;
@@ -242,6 +241,8 @@ public partial class BrowserWindow : Window
             }
             api.Token=token;
             var bot=new BrowserBot(page!,api,api.Live?Product.Text.Trim():"",Log,token);
+            // The Windows CI desktop can be narrower than Salestra's sidebar breakpoint.
+            if(smoke)await page!.SetViewportSizeAsync(mobile?390:1280,800);
             int width=await page!.EvaluateAsync<int>("innerWidth");
             Log(plan.Name+" · "+width+" px");
             if(smoke && (mobile ? width!=390 : width<1024))throw new InvalidDataException("Lebar uji tidak sesuai.");
