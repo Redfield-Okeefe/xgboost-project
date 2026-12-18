@@ -67,7 +67,6 @@ input[type=file]::file-selector-button:hover{background:var(--control-hover)}
 .desktop-sidebar-toggle {display:none}
 .theme-toggle {min-width:40px;min-height:40px}
 .product-demo-label{display:block;font-size:11px;font-weight:500;color:var(--muted);margin-top:3px}
-.demo-90 .btn {margin-left:auto}
 .chart-area[aria-busy="true"]{opacity:.75;transition:opacity 140ms}
 .page-enter {animation:workspace-section-in 200ms cubic-bezier(.2,.7,.3,1)}
 @keyframes workspace-section-in {from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
@@ -81,7 +80,7 @@ input[type=file]::file-selector-button:hover{background:var(--control-hover)}
 @media(max-width:1023px){.desktop-sidebar-toggle.icon-btn{display:none}}
 @media(max-width:767px){
  .topbar{gap:8px}.topbar-right,.topbar-left{gap:8px}.topbar-left .crumb-current{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
- .theme-toggle{min-width:36px;min-height:40px}.demo-90 .btn{margin-left:0}
+ .theme-toggle{min-width:36px;min-height:40px}
  .field input:not([type=checkbox]):not([type=radio]),.field select,.select,.date-filter input,.search-field input{font-size:16px}
 }
 @media(prefers-reduced-motion:reduce){.page-enter,.sidebar,.main-area,.chart-area{animation:none!important;transition:none!important}}
@@ -140,8 +139,25 @@ input[type=file]::file-selector-button:hover{background:var(--control-hover)}
 @media(prefers-reduced-motion:reduce){.control-menu,.calendar-popup,.report-tab-body,.report-tabs::after,.control-trigger,.control-trigger svg{animation:none!important;transition:none!important}}
 
 /* Forecast experiment and inventory: restrained, readable data surfaces. */
-.demo-period{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-.demo-period .btn{min-height:34px;padding:5px 12px;font-size:13px}
+/* Keep the history choices grouped; only the main action sits at the end. */
+.demo-callout.demo-90{
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;
+  align-items:center;gap:16px;padding:20px 22px;
+}
+.demo-90 .demo-content{min-width:0}
+.demo-period{display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:8px;margin-top:12px}
+.demo-period .btn{flex:0 0 auto;width:auto;min-width:82px;min-height:36px;margin:0;padding:6px 12px;font-size:13px;white-space:nowrap}
+.demo-90>.demo-action{justify-self:end;margin:0;white-space:nowrap}
+.demo-period .btn:focus-visible,.demo-action:focus-visible{outline:2px solid var(--brand);outline-offset:3px}
+@media(max-width:1050px){
+  .demo-callout.demo-90{grid-template-columns:auto minmax(0,1fr)}
+  .demo-90>.demo-action{grid-column:2;justify-self:start;width:auto}
+}
+@media(max-width:767px){
+  .demo-callout.demo-90{gap:12px;padding:16px;align-items:start}
+  .demo-90>.demo-action{grid-column:1/-1;width:100%;justify-self:stretch}
+  .demo-period .btn{flex:0 0 auto;width:auto;min-width:74px}
+}
 .forecast-details{display:grid;gap:16px;min-width:0}
 .forecast-facts{margin:0;padding:0 20px 16px;display:grid;gap:0}
 .forecast-facts>div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
