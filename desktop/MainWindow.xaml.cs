@@ -28,6 +28,7 @@ public partial class MainWindow : Window
     TimeSpan lastCpu;
     DateTime lastTick;
     bool dark;
+    BrowserWindow? browser;
     record RunConfig(int Mode, string Pattern, int Days, int Horizon, int Seed, int Minutes, string? Csv);
     record Entry(string Folder, string Label);
 
@@ -62,9 +63,9 @@ public partial class MainWindow : Window
             ApplyTheme(File.Exists(Path.Combine(root,"dark")));
             if(!smoke) {
                 var verify=Environment.GetCommandLineArgs().Contains("--browser-smoke");
-                var window=new BrowserWindow(root,verify){Owner=this};
-                window.ShowDialog();
-                if(verify) Application.Current.Shutdown(window.Passed ? 0 : 4);
+                browser=new BrowserWindow(root,verify);
+                Host.Children.Add(browser);
+                Lab.Visibility=Visibility.Collapsed;
             }
             if(smoke) {
                 await Execute(Config());
@@ -78,7 +79,18 @@ public partial class MainWindow : Window
         }
     }
 
-    void OpenBrowser(object sender,RoutedEventArgs e) => new BrowserWindow(root,false){Owner=this}.ShowDialog();
+    void OpenBrowser(object sender,RoutedEventArgs e) {
+        if(browser==null)return;
+        Lab.Visibility=Visibility.Collapsed;
+        browser.Visibility=Visibility.Visible;
+        browser.Home(sender,e);
+    }
+    internal void ShowLab(int index) {
+        if(browser==null)return;
+        browser.Visibility=Visibility.Hidden;
+        Lab.Visibility=Visibility.Visible;
+        SelectPage(index);
+    }
 
     SqliteConnection Database()
     {
@@ -124,12 +136,15 @@ public partial class MainWindow : Window
         dark=night;
         var resources=Application.Current.Resources;
         foreach(var (key,light,deep) in new[]{("Bg","#F4F6F8","#132126"),("Paper","#FFFFFF","#1D3036"),
-          ("Ink","#182C30","#EEF4F6"),("Muted","#51656C","#C1D2D7"),("Edge","#DDE4E7","#365056")})
+          ("Ink","#182C30","#EEF4F6"),("Muted","#51656C","#C1D2D7"),("Edge","#DDE4E7","#365056"),
+          ("Wash","#EFF5F6","#172D34"),("Selected","#C9F0E4","#224C44"),
+          ("Mint","#E8F8F2","#183E37"),("Jade","#006F50","#73E3BD"),("Line","#C2CED1","#49656C")})
             resources[key]=Brush(night?deep:light);
         Theme.Content=night?"Mode terang":"Mode malam";
         Draw();
     }
-    void ToggleTheme(object sender,RoutedEventArgs e)
+    internal string ThemeName=>dark?"Mode terang":"Mode malam";
+    internal void ToggleTheme(object sender,RoutedEventArgs e)
     {
         ApplyTheme(!dark);
         try { var path=Path.Combine(root,"dark"); if(dark)File.WriteAllText(path,"1"); else File.Delete(path); }
@@ -170,6 +185,7 @@ public partial class MainWindow : Window
     void Stop(object sender,RoutedEventArgs e)=>cancel?.Cancel();
     void OnClosing(object? sender, CancelEventArgs e)
     {
+        browser?.Finish();
         if(child==null)return;
         cancel?.Cancel();
         try { if(!child.HasExited)child.Kill(true); } catch(InvalidOperationException) {}

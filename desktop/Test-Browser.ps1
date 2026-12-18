@@ -16,5 +16,16 @@ try {
     if ($process.ExitCode -ne 0) { throw "Uji browser gagal dengan kode $($process.ExitCode)." }
 } finally {
     if (Test-Path "$env:TEMP/salestra-browser.log") { Get-Content "$env:TEMP/salestra-browser.log" }
+    if ($env:GITHUB_ACTIONS -eq "true" -and $process.ExitCode -eq 0) {
+        foreach ($tag in @("pilih","pantau")) {
+            $shot = "$env:TEMP/lab-$tag.jpg"
+            if (Test-Path $shot) {
+                $data = [Convert]::ToBase64String([IO.File]::ReadAllBytes($shot))
+                for ($i=0; $i -lt $data.Length; $i+=4096) {
+                    Write-Output ("lab-" + $tag + " " + $data.Substring($i,[Math]::Min(4096,$data.Length-$i)))
+                }
+            }
+        }
+    }
     if (!$vite.HasExited) { $vite.Kill() }
 }
