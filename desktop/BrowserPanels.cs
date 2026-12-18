@@ -36,13 +36,14 @@ public partial class BrowserWindow
     void Resize(object sender, SizeChangedEventArgs e) {
         if(SideWidth==null || Preview==null)return;
         bool slim=ActualWidth<990;
+        RunnerBrand.Visibility=RunnerLogo.Visibility=ActualWidth<1050?Visibility.Collapsed:Visibility.Visible;
         Body.Margin=ActualWidth<1150?new Thickness(20,0,20,0):new Thickness(30,0,30,0);
         SideWidth.Width=new GridLength(slim?74:ActualWidth<1150?196:211);
-        Brand.Visibility=HistoryLabel.Visibility=ExperimentLabel.Visibility=SettingsLabel.Visibility=StartLabel.Visibility=slim?Visibility.Collapsed:Visibility.Visible;
+        Brand.Visibility=ExploreLabel.Visibility=HistoryLabel.Visibility=ExperimentLabel.Visibility=SettingsLabel.Visibility=StartLabel.Visibility=slim?Visibility.Collapsed:Visibility.Visible;
         bool narrow=ActualWidth<900;
         Preview.Visibility=narrow?Visibility.Collapsed:Visibility.Visible;
         PreviewWidth.Width=narrow?new GridLength(0):new GridLength(1,GridUnitType.Star);
-        SetRail(collapsed);
+        SetRail(exploring || collapsed);
     }
     void SetRail(bool hide) {
         collapsed=hide;
@@ -117,6 +118,7 @@ public partial class BrowserWindow
         RunLabel.Text=live?"Buka halaman login":"Jalankan simulasi";
     }
     void ReadyForLogin() {
+        exploring=false;
         Landing.Visibility=Visibility.Hidden;
         Runner.Visibility=Visibility.Visible;
         SetRail(false);
@@ -127,6 +129,8 @@ public partial class BrowserWindow
         Elapsed.Text="00:00";
     }
     void Present(FrameworkElement target) {
+        exploring=false;
+        Controls(!busy && cancel==null);
         Landing.Visibility=Visibility.Visible;
         Runner.Visibility=Visibility.Hidden;
         foreach(var el in new FrameworkElement[]{Choose,SettingsPage,HistoryPage})
@@ -136,7 +140,7 @@ public partial class BrowserWindow
         if(target!=Choose)Watch.IsChecked=false;
     }
     internal void Home(object s,RoutedEventArgs e) {
-        if(cancel!=null)return;
+        if(busy || cancel!=null)return;
         Present(Choose);
         if(api.Live && connected)RunLabel.Text="Buka halaman login";
     }
@@ -148,7 +152,7 @@ public partial class BrowserWindow
         Shell.ToggleTheme(s,e); ThemeButton.Content=Shell.ThemeName;
         Connected(connected);
     }
-    void Back(object s,RoutedEventArgs e){Watch.IsChecked=false;Shell.ShowLab(0);}
+    void Back(object s,RoutedEventArgs e){if(busy || cancel!=null)return;Watch.IsChecked=false;exploring=false;Shell.ShowLab(0);}
     void ExperimentHistory(object s,RoutedEventArgs e){Watch.IsChecked=false;Shell.ShowLab(2);}
     void ShowHistory(object s,RoutedEventArgs e) {
         Present(HistoryPage);Past.Children.Clear();

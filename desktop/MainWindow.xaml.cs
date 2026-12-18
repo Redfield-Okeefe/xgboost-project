@@ -46,6 +46,8 @@ public partial class MainWindow : Window
         Days.SelectedIndex=Seed.SelectedIndex=Limit.SelectedIndex=1;
         Mode.ItemsSource = new[]{"Cepat  ·  6 skenario","Lengkap  ·  162 skenario","Kustom  ·  satu skenario","Impor CSV  ·  satu produk"};
         Mode.SelectedIndex=0;
+        Days.SelectionChanged+=(_,_)=>UpdateScope();
+        Horizon.SelectionChanged+=(_,_)=>UpdateScope();
         timer.Tick += Monitor;
         SelectPage(0);
     }
@@ -68,6 +70,16 @@ public partial class MainWindow : Window
                 Lab.Visibility=Visibility.Collapsed;
             }
             if(smoke) {
+                Mode.SelectedIndex=1;
+                if(ScopeCount.Text!="162" || Custom.Visibility!=Visibility.Collapsed)throw new Exception("Konfigurasi lengkap gagal.");
+                Mode.SelectedIndex=2;
+                Days.SelectedIndex=2;Horizon.SelectedIndex=2;
+                if(ScopeCount.Text!="1" || !ScopeDetail.Text.Contains("365") || !ScopeDetail.Text.Contains("30") ||
+                    Custom.Visibility!=Visibility.Visible)throw new Exception("Konfigurasi kustom gagal.");
+                Mode.SelectedIndex=3;
+                if(CsvPane.Visibility!=Visibility.Visible || Custom.Visibility!=Visibility.Collapsed)throw new Exception("Konfigurasi CSV gagal.");
+                Days.SelectedIndex=1;Horizon.SelectedIndex=0;Mode.SelectedIndex=0;
+                if(ScopeCount.Text!="6")throw new Exception("Konfigurasi cepat gagal.");
                 await Execute(Config());
                 var good=active!=null && cases.Length==6 && History.Items.Count==1 && Chart.Children.Count>0;
                 Application.Current.Shutdown(good?0:2);
@@ -84,6 +96,11 @@ public partial class MainWindow : Window
         Lab.Visibility=Visibility.Collapsed;
         browser.Visibility=Visibility.Visible;
         browser.Home(sender,e);
+    }
+    async void OpenExplorer(object sender,RoutedEventArgs e) {
+        if(browser==null)return;
+        OpenBrowser(sender,e);
+        await browser.Explore();
     }
     internal void ShowLab(int index) {
         if(browser==null)return;
@@ -124,8 +141,14 @@ public partial class MainWindow : Window
         for(int i=0;i<Pages.Children.Count;i++) {
             Pages.Children[i].Visibility=i==index?Visibility.Visible:Visibility.Collapsed;
             var b=(Button)Nav.Children[i];
-            b.Background=Brush(i==index?"#23685C":"#183338");
-            if(i==index)TitleText.Text=b.Content.ToString();
+            if(i==index) {
+                b.SetResourceReference(Control.BackgroundProperty,"Selected");
+                b.SetResourceReference(Control.ForegroundProperty,"Jade");
+                TitleText.Text=new[]{"Eksperimen","Hasil & grafik","Riwayat","Laporan"}[index];
+            } else {
+                b.Background=Brushes.Transparent;
+                b.SetResourceReference(Control.ForegroundProperty,"Ink");
+            }
         }
         Scroll.ScrollToTop();
     }
@@ -163,6 +186,27 @@ public partial class MainWindow : Window
             2=>"Tentukan satu kombinasi untuk menguji ulang pola penjualan sintetis.",
             _=>"CSV satu produk dengan kolom date,quantity. Sisihkan hari terakhir sesuai horizon. Minimal 90 hari pelatihan ditambah horizon. Maksimal 1.800 hari."
         };
+        UpdateScope();
+    }
+    void UpdateScope() {
+        if(ScopeCount==null || Mode.SelectedIndex<0)return;
+        int m=Mode.SelectedIndex;
+        ScopeCount.Text=m==0?"6":m==1?"162":"1";
+        ScopeDetail.Text=m switch {
+            0=>"90 hari histori · 7 hari prediksi",
+            1=>"90 / 180 / 365 hari histori · horizon 7 / 14 / 30 hari",
+            2=>$"{Days.SelectedItem} hari histori · {Horizon.SelectedItem} hari prediksi",
+            _=>$"File CSV · {Horizon.SelectedItem} hari prediksi"
+        };
+    }
+    void ResizeExperiment(object sender,SizeChangedEventArgs e) {
+        if(SummaryCard==null)return;
+        bool stacked=e.NewSize.Width<740;
+        SummaryGap.Width=new GridLength(stacked?0:16);
+        SummaryColumn.Width=stacked?new GridLength(0):new GridLength(1,GridUnitType.Star);
+        Grid.SetColumn(SummaryCard,stacked?0:2);
+        Grid.SetRow(SummaryCard,stacked?1:0);
+        SummaryCard.Margin=stacked?new Thickness(0,14,0,0):new Thickness(0);
     }
     void PickCsv(object sender,RoutedEventArgs e)
     {
@@ -202,7 +246,7 @@ public partial class MainWindow : Window
             lastTick=now;lastCpu=cpu;
         } catch(InvalidOperationException) {}
     }
-    void Append(string message) { Log.AppendText(message+Environment.NewLine);Log.ScrollToEnd(); }
+    void Append(string message) { LogEmpty.Visibility=Visibility.Collapsed;Log.Visibility=Visibility.Visible;Log.AppendText(message+Environment.NewLine);Log.ScrollToEnd(); }
     async Task Execute(RunConfig config)
     {
         if(child!=null)return;
@@ -238,7 +282,7 @@ public partial class MainWindow : Window
         Options.IsEnabled=RunButton.IsEnabled=Repeat.IsEnabled=false;
         StopButton.IsEnabled=true;
         last=config;
-        Log.Clear(); Progress.Value=0;Status.Text="Menyiapkan Python dan XGBoost…";
+        Log.Clear(); Progress.Value=0;Progress.Maximum=1;Progress.Visibility=Visibility.Visible;ActivityState.Text="Berjalan";Status.Text="Menyiapkan Python dan XGBoost…";
         Append(project==null?"Model bawaan":"Model proyek · "+project);
         Append(Status.Text);
         child=new Process{StartInfo=start};
@@ -261,14 +305,14 @@ public partial class MainWindow : Window
             SaveHistory(folder,label);
             LoadResult(folder);
             Append("Selesai. "+folder);
-            Status.Text="Pengujian selesai. Hasil tersimpan di riwayat.";
+            Status.Text="Pengujian selesai. Hasil tersimpan di riwayat.";ActivityState.Text="Selesai";
             SelectPage(1);
             UpdateLayout();Draw();
         } catch(OperationCanceledException) {
-            Status.Text=timeout.IsCancellationRequested?"Batas waktu terlampaui.":"Pengujian dihentikan.";
+            Status.Text=timeout.IsCancellationRequested?"Batas waktu terlampaui.":"Pengujian dihentikan.";ActivityState.Text=timeout.IsCancellationRequested?"Timeout":"Dihentikan";
             Append(Status.Text);
         } catch(Exception ex) {
-            Status.Text="Pengujian gagal. "+ex.Message.Split('\n').Last();Append(ex.ToString());
+            ActivityState.Text="Gagal";Status.Text="Pengujian gagal. "+ex.Message.Split('\n').Last();Append(ex.ToString());
             if(smoke)Console.Error.WriteLine(ex);
         } finally {
             timer.Stop();

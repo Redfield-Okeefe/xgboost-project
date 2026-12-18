@@ -6,6 +6,11 @@
   <SolidColorBrush x:Key="Muted" Color="#51656C"/>
   <SolidColorBrush x:Key="Edge" Color="#DDE4E7"/>
   <SolidColorBrush x:Key="Accent" Color="#136D5C"/>
+  <SolidColorBrush x:Key="Wash" Color="#EFF5F6"/>
+  <SolidColorBrush x:Key="Selected" Color="#C9F0E4"/>
+  <SolidColorBrush x:Key="Mint" Color="#E8F8F2"/>
+  <SolidColorBrush x:Key="Jade" Color="#006F50"/>
+  <SolidColorBrush x:Key="Line" Color="#C2CED1"/>
   <Style TargetType="TextBlock">
    <Setter Property="TextWrapping" Value="Wrap"/>
   </Style>

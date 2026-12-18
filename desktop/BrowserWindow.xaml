@@ -15,7 +15,7 @@
    <Setter Property="FontWeight" Value="Normal"/><Setter Property="Padding" Value="9,8"/>
   </Style>
   <Style x:Key="Top" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-   <Setter Property="Background" Value="Transparent"/><Setter Property="FontSize" Value="16"/>
+   <Setter Property="Background" Value="Transparent"/><Setter Property="FontSize" Value="14"/>
    <Setter Property="Margin" Value="0"/><Setter Property="Padding" Value="12,9"/>
   </Style>
   <Style x:Key="Choices" TargetType="ListBoxItem">
@@ -81,6 +81,9 @@
     <StackPanel>
      <Button x:Name="StartNav" Style="{StaticResource Side}" Background="{DynamicResource Selected}" Click="Home" ToolTip="Mulai uji">
       <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="19" Text="&#xE768;" VerticalAlignment="Center"/><TextBlock x:Name="StartLabel" Text="Mulai uji" Margin="14,0,0,0" Foreground="{DynamicResource Jade}"/></StackPanel>
+     </Button>
+     <Button x:Name="ExploreNav" Style="{StaticResource Side}" Click="ExploreClick" ToolTip="Buka Salestra untuk eksplorasi manual">
+      <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="19" Text="&#xE774;" VerticalAlignment="Center"/><TextBlock x:Name="ExploreLabel" Text="Eksplorasi web" Margin="14,0,0,0"/></StackPanel>
      </Button>
      <Button Style="{StaticResource Side}" Click="Back" ToolTip="Eksperimen">
       <StackPanel Orientation="Horizontal"><Path Data="M5,1 H13 M7,1 V7 L1,16 Q0,19 3,19 H15 Q18,19 17,16 L11,7 V1 M5,12 H13" Stroke="{DynamicResource Ink}" StrokeThickness="1.6" StrokeLineJoin="Round" VerticalAlignment="Center"/><TextBlock x:Name="ExperimentLabel" Text="Eksperimen" Margin="15,0,0,0"/></StackPanel>
@@ -187,9 +190,9 @@
      <Ellipse Width="9" Height="9" x:Name="LiveDot" Fill="#45DD96" Margin="0,0,8,0"/><TextBlock Text="{Binding Text,ElementName=Connection}" Foreground="White" VerticalAlignment="Center"/>
     </StackPanel>
     <StackPanel Orientation="Horizontal">
-     <Path Fill="White" VerticalAlignment="Center" Data="M1,16 L14,1 H29 L19,11 H11 L18,16 H1 M29,13 L16,28 H1 L11,18 H19 L12,13 H29"/>
-     <TextBlock Text="Salestra Lab" Foreground="White" VerticalAlignment="Center" FontSize="21" FontWeight="Bold" Margin="10,0,22,0"/>
-     <Border BorderBrush="White" BorderThickness="0,0,0,3"><Button Style="{StaticResource Top}" Content="Pengujian" Click="Home" x:Name="TestsNav" ToolTip="Pilih skenario"/></Border>
+     <Path x:Name="RunnerLogo" Fill="White" VerticalAlignment="Center" Data="M1,16 L14,1 H29 L19,11 H11 L18,16 H1 M29,13 L16,28 H1 L11,18 H19 L12,13 H29"/>
+     <TextBlock x:Name="RunnerBrand" Text="Salestra Lab" Foreground="White" VerticalAlignment="Center" FontSize="18" FontWeight="Bold" Margin="10,0,12,0"/>
+     <Button Style="{StaticResource Top}" Content="Mulai uji" Click="Home" x:Name="TestsNav" ToolTip="Pilih skenario"/><Button Style="{StaticResource Top}" Content="Eksplorasi web" Click="ExploreClick" x:Name="ExploreTop"/>
      <Button Style="{StaticResource Top}" Content="Eksperimen" Click="Back" x:Name="ModelNav"/>
      <Button Style="{StaticResource Top}" Content="Riwayat" Click="ShowHistory" x:Name="PastNav"/>
     </StackPanel>

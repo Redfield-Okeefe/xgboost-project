@@ -1,4 +1,4 @@
-Salestra Automation Lab  |  Windows 11 x64
+Salestra Automation Lab 2.1  |  Windows 11 x64
 
 MULAI DI SINI
 
@@ -9,6 +9,9 @@ MULAI DI SINI
 5. Mode awal adalah Simulasi lokal. Di Mulai uji pilih Jelajah Salestra lalu klik Jalankan simulasi. Bot mengisi login fiktif, mengecek dashboard, produk, transaksi yang melebihi stok, histori harian dan prediksi 7 hari.
 6. Jika ingin simulasi otomatis, kembali ke Mulai uji lewat tombol Pilih skenario. Aktifkan Uji ulang saat kode disimpan. Simpan perubahan di VS Code dan tunggu dua detik. Jika sedang berjalan, pengujian terbaru masuk antrean. Tombol Hentikan uji juga mematikan pemantauan. Bila Anda membuka Riwayat, Pengaturan atau Eksperimen, aktifkan saklar lagi setelah kembali ke Mulai uji.
 7. Setelah selesai, klik Bukti atau buka Riwayat. Lihat log menampilkan detail. Klik Pengujian untuk kembali ke pilihan skenario. Tiap folder dalam %LOCALAPPDATA%\SalestraLab\browser berisi hasil.json. Simulasi juga menyimpan gambar langkah setelah login. Data disimpan lokal tanpa enkripsi tambahan.
+
+EKSPLORASI WEB
+Klik Eksplorasi web pada sidebar atau bar atas. Salestra tampil di browser internal dan dapat dikendalikan sendiri. Mode simulasi memakai akun lab@example.test / Simulasi-123!; hanya rute simulasi yang didukung, tidak menyimpan transaksi asli. Di mode API lokal muncul konfirmasi karena tindakan manual dapat mengubah data akun uji. Tombol mundur, maju, muat ulang dan lebar ponsel tersedia. Klik Mulai uji untuk kembali. Pemantauan otomatis dinonaktifkan saat eksplorasi.
 
 BAGAIMANA PENGUJIAN BEKERJA
 

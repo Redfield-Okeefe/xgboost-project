@@ -39,7 +39,7 @@ public partial class BrowserWindow : UserControl
     IPage? page;
     CancellationTokenSource? cancel;
     string? project;
-    bool closed,pending,busy;
+    bool closed,pending,busy,exploring;
     public bool Passed {get;private set;}
     string SmokeLog=>Path.Combine(Path.GetTempPath(),"salestra-browser.log");
     public BrowserWindow(string folder,bool verify)
@@ -89,10 +89,13 @@ public partial class BrowserWindow : UserControl
         Link.IsEnabled=Mode.IsEnabled=Address.IsEnabled=Run.IsEnabled=Scripts.IsEnabled=Folder.IsEnabled=Product.IsEnabled=enable;
         Stop.IsEnabled=!enable && cancel!=null;
         Run.IsEnabled=enable && Scripts.SelectedItem!=null && page!=null;
+        ExploreNav.IsEnabled=ExploreTop.IsEnabled=enable && page!=null;
         foreach(var action in new[]{Gear,Change,ModelNav,PastNav,TestsNav}){
             action.IsHitTestVisible=action.Focusable=enable;
         }
         Arrows.IsEnabled=Desktop.IsEnabled=Phone.IsEnabled=enable;
+        Expand.Visibility=exploring?Visibility.Collapsed:Visibility.Visible;
+        Elapsed.Visibility=exploring?Visibility.Collapsed:Visibility.Visible;
         Stop.Visibility=Stop.IsEnabled?Visibility.Visible:Visibility.Collapsed;
         Again.Visibility=Return.Visibility=enable?Visibility.Visible:Visibility.Collapsed;
         Proof.IsEnabled=enable && latest!=null;
@@ -171,6 +174,14 @@ public partial class BrowserWindow : UserControl
                 Back(this,args);
                 if(IsVisible)throw new Exception("Eksperimen tidak tampil.");
                 Shell.OpenBrowser(this,args);
+                await Explore();
+                await page!.GetByLabel("Alamat email").WaitForAsync();
+                if(!exploring || !Runner.IsVisible || !collapsed || Watch.IsChecked==true)
+                    throw new Exception("Eksplorasi web tidak tampil.");
+                await new BrowserBot(page!,api,"",Log,CancellationToken.None).Step("login");
+                await new BrowserBot(page!,api,"",Log,CancellationToken.None).Step("products");
+                Home(this,args);
+                if(exploring || !Choose.IsVisible)throw new Exception("Kembali dari eksplorasi gagal.");
                 await Execute();
                 if(Passed) {
                     ShowHistory(this,args);
@@ -251,12 +262,42 @@ public partial class BrowserWindow : UserControl
         Controls(false);busy=true;
         try{
             Plans();await Open();
-            Home(sender,args);
+            Present(Choose);
             if(api.Live) ReadyForLogin();
         }
         catch(Exception e){Fail(e);Log("Jalankan npm run dev di frontend lalu hubungkan ulang.");}
         finally{busy=false;Controls(true);}
     }
+    async void ExploreClick(object sender,RoutedEventArgs args)=>await Explore();
+
+    internal async Task Explore()
+    {
+        if(busy || cancel!=null || closed || page==null)return;
+        if(Mode.SelectedIndex==1 && MessageBox.Show(Window.GetWindow(this),
+            "Eksplorasi memakai API dan data akun uji. Tindakan manual dapat menyimpan perubahan. Lanjutkan?",
+            "Eksplorasi API lokal",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+        Watch.IsChecked=false;
+        exploring=true;
+        busy=true;
+        Controls(false);
+        Landing.Visibility=Visibility.Hidden;
+        Runner.Visibility=Visibility.Visible;
+        Events.Visibility=Visibility.Collapsed;
+        SetRail(true);
+        SetWidth(false);
+        State.Text="Membuka eksplorasi web…";
+        try {
+            await Open();
+            State.Text=api.Live?"Eksplorasi manual · API lokal (akun uji)":"Eksplorasi manual · simulasi lokal. Login: lab@example.test / Simulasi-123!";
+            Log("Eksplorasi manual dimulai.");
+        } catch(Exception ex) {
+            Fail(ex);
+            State.Text=problem;
+        } finally {
+            busy=false;Controls(true);
+        }
+    }
+
     async void RunClick(object sender,RoutedEventArgs args){
         if(Mode.SelectedIndex==1 && (!Runner.IsVisible || !connected)) {
             Connect(sender,args);
@@ -266,7 +307,7 @@ public partial class BrowserWindow : UserControl
     }
     async Task Execute()
     {
-        if(busy || cancel!=null || closed)return;
+        if(busy || cancel!=null || closed || exploring)return;
         Passed=false;
         string folder=Path.Combine(results,DateTime.Now.ToString("yyyyMMdd-HHmmss")+"-"+Guid.NewGuid().ToString("N")[..6]);
         string current="persiapan",status="Gagal";
