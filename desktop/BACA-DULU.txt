@@ -7,7 +7,7 @@ MULAI DI SINI
 3. Buka SalestraLab.exe. Alamat awal http://localhost:5173. Bila koneksi belum siap, buka Pengaturan, masukkan alamat Vite, lalu klik Hubungkan.
 4. Klik Pilih proyek. Pilih folder Salestra yang berisi frontend dan backend. Gunakan hanya proyek tepercaya karena kode Python dari folder ini dijalankan di komputer Anda. Jalankan Vite dari proyek yang sama.
 5. Mode awal adalah Simulasi lokal. Di Mulai uji pilih Jelajah Salestra lalu klik Jalankan simulasi. Bot mengisi login fiktif, mengecek dashboard, produk, transaksi yang melebihi stok, histori harian dan prediksi 7 hari.
-6. Aktifkan Uji ulang saat kode disimpan. Simpan perubahan di VS Code dan tunggu dua detik. Jika sedang berjalan, pengujian terbaru masuk antrean. Hentikan juga mematikan pemantauan.
+6. Jika ingin simulasi otomatis, kembali ke Mulai uji lewat tombol Pilih skenario. Aktifkan Uji ulang saat kode disimpan. Simpan perubahan di VS Code dan tunggu dua detik. Jika sedang berjalan, pengujian terbaru masuk antrean. Tombol Hentikan uji juga mematikan pemantauan. Bila Anda membuka Riwayat, Pengaturan atau Eksperimen, aktifkan saklar lagi setelah kembali ke Mulai uji.
 7. Setelah selesai, klik Bukti atau buka Riwayat. Lihat log menampilkan detail. Klik Pengujian untuk kembali ke pilihan skenario. Tiap folder dalam %LOCALAPPDATA%\SalestraLab\browser berisi hasil.json. Simulasi juga menyimpan gambar langkah setelah login. Data disimpan lokal tanpa enkripsi tambahan.
 
 BAGAIMANA PENGUJIAN BEKERJA
@@ -15,7 +15,7 @@ BAGAIMANA PENGUJIAN BEKERJA
 - Simulasi lokal membuka frontend Vite asli dan mengganti panggilan /api dengan respons uji. Bot menjalankan XGBoost dari backend/ml/forecast.py untuk 180 hari data fiktif saat formulir prediksi dikirim. Express dan MongoDB tidak diuji di mode ini.
 - Tanpa Pilih proyek, model bawaan dipakai. Pilihan folder disimpan di %LOCALAPPDATA%\SalestraLab\project.txt. Hapus file tersebut saat aplikasi tertutup untuk mengembalikan model bawaan.
 - Pemantauan mendeteksi JS, JSX, TS, TSX, CSS, JSON dan Python di frontend/src, backend/src dan backend/ml. Jika Express berubah, periksa juga melalui API lokal. Jalankan ulang server bila diperlukan.
-- Untuk API lokal, jalankan npm run dev di backend dan frontend. Gunakan akun uji dan database pengujian. Buka Pengaturan, pilih API lokal lalu Hubungkan dan masuk manual dalam browser. Klik Jalankan uji. Masukkan nama produk persis di kotak panel kanan atau biarkan kosong untuk produk pertama. Siapkan minimal 90 hari histori lengkap. Latih model hanya bila menyetujui penyimpanan hasil oleh backend. Menghentikan bot tidak membatalkan permintaan yang sudah diterima server.
+- Untuk API lokal, jalankan npm run dev di backend dan frontend. Gunakan akun uji dan database pengujian. Pilih skenario di Mulai uji, buka Pengaturan dan pilih API lokal. Isi Nama produk atau biarkan kosong untuk produk pertama. Klik Hubungkan. Masuk manual dalam browser lalu klik Jalankan uji. Siapkan minimal 90 hari histori lengkap. Latih model hanya bila menyetujui penyimpanan hasil oleh backend. Menghentikan bot tidak membatalkan permintaan yang sudah diterima server.
 - Bot API lokal tidak merekam screenshot otomatis. Gunakan skenario Antarmuka untuk melewati pelatihan. Server API yang didukung memakai HTTP di localhost atau 127.0.0.1 port 5000 dengan awalan /api atau proxy /api dari server Vite yang sama.
 - Skenario Ponsel mengubah lebar tampilan menjadi 390 piksel. Ini pengujian tata letak, bukan perangkat ponsel fisik. Lulus berarti pemeriksaan yang dipilih berhasil. Akurasi untuk usaha nyata tetap memerlukan data aktual.
 
@@ -29,12 +29,12 @@ Perubahan biasa pada frontend dan model tidak memerlukan kompilasi ulang tester.
 
 EKSPERIMEN DAN LAPORAN
 
-Klik Eksperimen untuk membuka pengujian model terpisah. Untuk kembali klik Mulai uji. Folder proyek yang sama digunakan untuk eksperimen.
+Klik Eksperimen untuk membuka pengujian model di jendela yang sama. Untuk kembali klik Mulai uji. Folder proyek yang sama digunakan untuk eksperimen.
 Pilih Cepat dan klik Jalankan pengujian. Tab Hasil menampilkan perbandingan Fase 6, Fase 7, dan metode mingguan.
-4. Mode Lengkap menjalankan 162 skenario. Mode Kustom menguji satu skenario.
-5. Untuk berkas sendiri pilih Impor CSV. Gunakan satu produk per file dengan header date,quantity, tanggal YYYY-MM-DD dan jumlah bulat nonnegatif.
-6. Laporan dan riwayat disimpan di %LOCALAPPDATA%\SalestraLab. Hasil impor termasuk data penjualan asli tersimpan lokal tanpa enkripsi tambahan. Simpan salinan yang diperlukan sebelum menghapus folder tersebut.
-7. Paket mandiri memuat .NET dan Python. Jika Windows menyatakan komponen MSVCP140 atau VCOMP140 tidak tersedia, instal Microsoft Visual C++ Redistributable x64 dari Microsoft.
-8. Aplikasi ini belum ditandatangani secara digital. Verifikasi asal dan integritas berkas sebelum menjalankannya.
+- Mode Lengkap menjalankan 162 skenario. Mode Kustom menguji satu skenario.
+- Untuk berkas sendiri pilih Impor CSV. Gunakan satu produk per file dengan header date,quantity, tanggal YYYY-MM-DD dan jumlah bulat nonnegatif.
+- Laporan dan riwayat disimpan di %LOCALAPPDATA%\SalestraLab. Hasil impor termasuk data penjualan asli tersimpan lokal tanpa enkripsi tambahan. Simpan salinan yang diperlukan sebelum menghapus folder tersebut.
+- Paket mandiri memuat .NET dan Python. Jika Windows menyatakan komponen MSVCP140 atau VCOMP140 tidak tersedia, instal Microsoft Visual C++ Redistributable x64 dari Microsoft.
+- Aplikasi ini belum ditandatangani secara digital. Verifikasi asal dan integritas berkas sebelum menjalankannya.
 
 Hasil sintetis hanya untuk evaluasi simulasi. Validasi dengan data usaha aktual sebelum mengambil keputusan stok.

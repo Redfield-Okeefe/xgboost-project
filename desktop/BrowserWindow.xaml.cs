@@ -89,7 +89,10 @@ public partial class BrowserWindow : UserControl
         Link.IsEnabled=Mode.IsEnabled=Address.IsEnabled=Run.IsEnabled=Scripts.IsEnabled=Folder.IsEnabled=Product.IsEnabled=enable;
         Stop.IsEnabled=!enable && cancel!=null;
         Run.IsEnabled=enable && Scripts.SelectedItem!=null && page!=null;
-        Gear.IsEnabled=Change.IsEnabled=ModelNav.IsEnabled=PastNav.IsEnabled=TestsNav.IsEnabled=Arrows.IsEnabled=Desktop.IsEnabled=Phone.IsEnabled=enable;
+        foreach(var action in new[]{Gear,Change,ModelNav,PastNav,TestsNav}){
+            action.IsHitTestVisible=action.Focusable=enable;
+        }
+        Arrows.IsEnabled=Desktop.IsEnabled=Phone.IsEnabled=enable;
         Stop.Visibility=Stop.IsEnabled?Visibility.Visible:Visibility.Collapsed;
         Again.Visibility=Return.Visibility=enable?Visibility.Visible:Visibility.Collapsed;
         Proof.IsEnabled=enable && latest!=null;
@@ -164,7 +167,10 @@ public partial class BrowserWindow : UserControl
                 if(!SettingsPage.IsVisible)throw new Exception("Pengaturan tidak tampil.");
                 Home(this,args);
                 await Task.Delay(250);
-                Capture("pilih");
+                await Capture("pilih");
+                Back(this,args);
+                if(IsVisible)throw new Exception("Eksperimen tidak tampil.");
+                Shell.OpenBrowser(this,args);
                 await Execute();
                 if(Passed) {
                     ShowHistory(this,args);
@@ -174,6 +180,12 @@ public partial class BrowserWindow : UserControl
                     await Execute();
                 }
                 if(Passed) {
+                    Home(this,args);
+                    Scripts.SelectedItem=Scripts.Items.OfType<Plan>().First(x=>x.Steps[^1]=="prediction");
+                    await Execute();
+                }
+                if(Passed) {
+                    Home(this,args);
                     Scripts.SelectedItem=Scripts.Items.OfType<Plan>().First(x=>x.Steps[0]=="mobile");
                     await Execute();
                 }
@@ -195,7 +207,7 @@ public partial class BrowserWindow : UserControl
         Project.Text=path==null?"Model bawaan":Path.GetFileName(path);
         Project.ToolTip=path??"Model yang disertakan dalam aplikasi";
         Folder.Content=path==null?"Pilih proyek":"Ubah proyek";
-        WatchHint.Visibility=path==null?Visibility.Visible:Visibility.Collapsed;
+        WatchHint.Visibility=path==null && Mode.SelectedIndex==0?Visibility.Visible:Visibility.Collapsed;
         api.Model=Path.Combine(path??Path.Combine(AppContext.BaseDirectory,"engine"),"backend","ml","forecast.py");
         Watch.IsEnabled=path!=null && Mode.SelectedIndex==0;
     }
@@ -306,8 +318,9 @@ public partial class BrowserWindow : UserControl
                 current=step;
                 DrawSteps(steps,i++,"");
                 State.Text="Memeriksa "+Label(step);
-                if(smoke && step=="transaction" && !mobile)Capture("pantau");
+
                 await bot.Step(step).WaitAsync(token);
+                if(smoke && step=="transaction" && !mobile)await Capture("pantau");
                 if(step!="login" && !api.Live)
                     await page.ScreenshotAsync(new(){Path=Path.Combine(folder,$"{i:00}-{step.Replace(':','-')}.png")});
                 completed=i;

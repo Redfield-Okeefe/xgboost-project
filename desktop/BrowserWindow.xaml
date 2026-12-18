@@ -1,6 +1,6 @@
 <UserControl x:Class="SalestraLab.BrowserWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:edge="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
- FontFamily="Segoe UI" FontSize="15" Background="{DynamicResource Paper}" Loaded="Start" SizeChanged="Resize" TextOptions.TextFormattingMode="Display">
+ Foreground="{DynamicResource Ink}" FontFamily="Segoe UI" FontSize="15" Background="{DynamicResource Paper}" Loaded="Start" SizeChanged="Resize" TextOptions.TextFormattingMode="Display">
  <UserControl.Resources>
   <Style x:Key="Quiet" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
    <Setter Property="Padding" Value="10,9"/><Setter Property="Margin" Value="1,0"/><Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/>
@@ -22,7 +22,7 @@
    <Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="Margin" Value="0,0,5,10"/>
    <Setter Property="Cursor" Value="Hand"/>
    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
-    <Border x:Name="Box" Background="{DynamicResource Paper}" BorderBrush="{DynamicResource Line}" BorderThickness="1.3" CornerRadius="9" Padding="15,12">
+    <Border x:Name="Box" Background="{DynamicResource Paper}" BorderBrush="{DynamicResource Line}" BorderThickness="1.3" CornerRadius="9" Padding="15,14">
      <Grid>
       <Grid.ColumnDefinitions><ColumnDefinition Width="31"/><ColumnDefinition Width="46"/><ColumnDefinition/></Grid.ColumnDefinitions>
       <Grid Width="18" Height="18" HorizontalAlignment="Left"><Ellipse x:Name="Radio" Stroke="#91A1A2" StrokeThickness="1.8"/><Ellipse x:Name="Dot" Fill="{DynamicResource Jade}" Margin="4" Visibility="Hidden"/></Grid>
@@ -91,7 +91,7 @@
     </StackPanel>
    </DockPanel>
   </Border>
-  <Grid Grid.Column="1" Margin="30,0,30,0" MaxWidth="1190">
+  <Grid x:Name="Body" Grid.Column="1" Margin="30,0,30,0" MaxWidth="1190">
    <Grid.RowDefinitions><RowDefinition Height="74"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
    <Border BorderBrush="{DynamicResource Edge}" BorderThickness="0,0,0,1">
     <DockPanel VerticalAlignment="Center">
@@ -100,7 +100,7 @@
       <Ellipse Fill="{Binding Foreground,ElementName=Connection}" Width="9" Height="9" Margin="0,0,7,0"/>
       <TextBlock x:Name="Connection" Text="Menghubungkan…" Foreground="{DynamicResource Muted}"/>
      </StackPanel></Button>
-     <TextBlock FontFamily="Segoe MDL2 Assets" FontSize="21" Text="&#xE8B7;" VerticalAlignment="Center" Margin="0,0,12,0"/>
+     <Path Data="M1,3 H8 L11,6 H22 V19 H1 Z" StrokeLineJoin="Round" Stroke="{DynamicResource Ink}" StrokeThickness="1.8" VerticalAlignment="Center" Margin="0,0,12,0"/>
      <TextBlock x:Name="Project" VerticalAlignment="Center" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" MaxWidth="220"/>
      <TextBlock Text="/" Margin="13,0" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="18"/>
      <TextBlock x:Name="ModeText" Text="Simulasi lokal" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="16"/>
@@ -184,7 +184,7 @@
    <DockPanel>
     <Button DockPanel.Dock="Right" x:Name="Gear" Style="{StaticResource Top}" FontFamily="Segoe MDL2 Assets" Content="&#xE713;" ToolTip="Pengaturan" Click="ShowSettings"/>
     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="0,0,14,0">
-     <Ellipse Width="9" Height="9" Fill="#45DD96" Margin="0,0,8,0"/><TextBlock Text="{Binding Text,ElementName=Connection}" Foreground="White" VerticalAlignment="Center"/>
+     <Ellipse Width="9" Height="9" x:Name="LiveDot" Fill="#45DD96" Margin="0,0,8,0"/><TextBlock Text="{Binding Text,ElementName=Connection}" Foreground="White" VerticalAlignment="Center"/>
     </StackPanel>
     <StackPanel Orientation="Horizontal">
      <Path Fill="White" VerticalAlignment="Center" Data="M1,16 L14,1 H29 L19,11 H11 L18,16 H1 M29,13 L16,28 H1 L11,18 H19 L12,13 H29"/>
@@ -200,15 +200,18 @@
    <Border x:Name="StepPane" BorderThickness="0,0,1,0" BorderBrush="{DynamicResource Edge}" Padding="16,18,16,12">
     <DockPanel>
      <StackPanel DockPanel.Dock="Top">
-      <Button x:Name="Change" Style="{StaticResource Quiet}" Click="Home" Padding="0,2" HorizontalContentAlignment="Left" ToolTip="Ganti skenario">
-       <TextBlock Text="{Binding SelectedItem.Title,ElementName=Scripts}" FontWeight="Bold" FontSize="20" TextTrimming="CharacterEllipsis" MaxHeight="56"/>
+      <Button x:Name="Change" Style="{StaticResource Quiet}" Click="Home" Padding="0,2" HorizontalContentAlignment="Stretch" ToolTip="Ganti skenario">
+       <DockPanel><TextBlock Text="&#xE70D;" FontFamily="Segoe MDL2 Assets" FontSize="13" VerticalAlignment="Center" DockPanel.Dock="Right"/>
+       <TextBlock Text="{Binding SelectedItem.Title,ElementName=Scripts}" FontWeight="Bold" FontSize="20" TextTrimming="CharacterEllipsis" MaxHeight="56"/></DockPanel>
       </Button>
       <TextBlock Text="{Binding Text,ElementName=ModeText}" Foreground="{DynamicResource Muted}" Margin="0,2,0,18"/>
       <TextBlock x:Name="StepCount" FontSize="16" FontWeight="SemiBold"/>
       <UniformGrid Rows="1" x:Name="Segments" Margin="0,11,0,13"/>
      </StackPanel>
      <StackPanel DockPanel.Dock="Bottom">
-      <Button x:Name="Stop" Background="#B6252C" Margin="0,6" Click="StopClick" Content="■    Hentikan uji" FontSize="16"/>
+      <Button x:Name="Stop" Background="#B6252C" Margin="0,6" Click="StopClick" FontSize="16">
+       <StackPanel Orientation="Horizontal"><Border Width="14" Height="14" CornerRadius="2" Background="White" Margin="0,0,10,0"/><TextBlock Foreground="White" Text="Hentikan uji"/></StackPanel>
+      </Button>
       <Button x:Name="Again" Content="Uji ulang" Margin="0,6" Click="RunClick"/>
       <Button x:Name="Return" Content="Pilih skenario" Style="{StaticResource Quiet}" Click="Home"/>
       <WrapPanel><Button Style="{StaticResource Quiet}" Content="Lihat log" Click="ShowLog" Foreground="{DynamicResource Jade}"/><Button Style="{StaticResource Quiet}" x:Name="Proof" Content="Bukti" Click="Latest" Foreground="{DynamicResource Jade}"/></WrapPanel>

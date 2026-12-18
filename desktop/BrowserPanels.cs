@@ -35,8 +35,9 @@ public partial class BrowserWindow
     }
     void Resize(object sender, SizeChangedEventArgs e) {
         if(SideWidth==null || Preview==null)return;
-        bool slim=ActualWidth<1130;
-        SideWidth.Width=new GridLength(slim?74:211);
+        bool slim=ActualWidth<990;
+        Body.Margin=ActualWidth<1150?new Thickness(20,0,20,0):new Thickness(30,0,30,0);
+        SideWidth.Width=new GridLength(slim?74:ActualWidth<1150?196:211);
         Brand.Visibility=HistoryLabel.Visibility=ExperimentLabel.Visibility=SettingsLabel.Visibility=StartLabel.Visibility=slim?Visibility.Collapsed:Visibility.Visible;
         bool narrow=ActualWidth<900;
         Preview.Visibility=narrow?Visibility.Collapsed:Visibility.Visible;
@@ -97,6 +98,7 @@ public partial class BrowserWindow
     }
     void Connected(bool ok) {
         connected=ok;
+        LiveDot.Fill=ok?Brushes.MediumSpringGreen:Brushes.LightGray;
         Connection.Text=ok?"Terhubung":"Belum terhubung";
         Connection.Foreground=ok?Paint("Jade"):Paint("Muted");
         SetupMessage.Text=ok?"Frontend sudah terhubung.":"Periksa alamat lalu klik Hubungkan.";
@@ -170,11 +172,21 @@ public partial class BrowserWindow
     }
 
     // Windows CI only, on a clean local simulation with no customer data.
-    void Capture(string tag) {
+    async Task Capture(string tag) {
         if(!smoke || api.Live || Environment.GetEnvironmentVariable("GITHUB_ACTIONS")!="true")return;
         UpdateLayout();
         var bmp=new RenderTargetBitmap((int)ActualWidth,(int)ActualHeight,96,96,PixelFormats.Pbgra32);
         bmp.Render(this);
+        if(tag=="pantau"){
+            // HwndHost contents are a separate surface from the WPF visual tree.
+            using var preview=new MemoryStream();
+            await View.CoreWebView2.CapturePreviewAsync(Microsoft.Web.WebView2.Core.CoreWebView2CapturePreviewImageFormat.Png,preview);
+            preview.Position=0;
+            var frame=BitmapFrame.Create(preview,BitmapCreateOptions.None,BitmapCacheOption.OnLoad);
+            var layer=new DrawingVisual();
+            using(var dc=layer.RenderOpen())dc.DrawImage(frame,new Rect(View.TranslatePoint(new Point(0,0),this),View.RenderSize));
+            bmp.Render(layer);
+        }
         var encoder=new JpegBitmapEncoder{QualityLevel=65};
         encoder.Frames.Add(BitmapFrame.Create(bmp));
         using var output=File.Create(Path.Combine(Path.GetTempPath(),"lab-"+tag+".jpg"));encoder.Save(output);

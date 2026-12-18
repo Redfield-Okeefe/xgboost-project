@@ -79,7 +79,7 @@ public partial class MainWindow : Window
         }
     }
 
-    void OpenBrowser(object sender,RoutedEventArgs e) {
+    internal void OpenBrowser(object sender,RoutedEventArgs e) {
         if(browser==null)return;
         Lab.Visibility=Visibility.Collapsed;
         browser.Visibility=Visibility.Visible;
