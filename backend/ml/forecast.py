@@ -185,12 +185,23 @@ def tune(X, y, values, dates, cutoff, horizon, candidates):
         scores.append(float(np.mean(errors)))
     alternate = min(range(1, len(scores)), key=lambda i: scores[i])
     winner = min(range(len(scores)), key=lambda i: scores[i])
-    experiment = {'selected': CANDIDATES[winner][0], 'alternative': CANDIDATES[alternate][0],
+    experiment = {'selected': candidates[winner][0], 'alternative': candidates[alternate][0],
                   'folds': 2, 'validationHorizon': validation_horizon, 'trainingEnd': dates[13+cutoff].strftime('%Y-%m-%d'),
                   'holdoutStart': dates[14+cutoff].strftime('%Y-%m-%d'),
                   'candidates': [{'id': c[0], 'mae': round(score, 4), 'parameters': c[2],
                                   'features': list(c[1])} for c, score in zip(candidates, scores)]}
     return winner, alternate, experiment
+
+
+def candidates_for_history(training_days, legacy=False):
+    if legacy:
+        return CANDIDATES[:3]
+    # A single year can make annual calendar fields proxies for a trend.
+    # Use the same columns for validation, evaluation and final refit.
+    if training_days < 730:
+        return [(name, [f for f in cols if f not in ('month', 'dayofyear')], params)
+                for name, cols, params in CANDIDATES]
+    return CANDIDATES
 
 
 def train(payload, *, legacy=False):
@@ -206,22 +217,23 @@ def train(payload, *, legacy=False):
     cutoff = int(len(X)*0.8)
     if cutoff < 44 or len(X)-cutoff < 10:
         raise ValueError('Data training atau testing belum mencukupi.')
-    winner, alternate, experiment = tune(X, y, values, dates, cutoff, horizon, CANDIDATES[:3] if legacy else CANDIDATES)
-    fitted = {i: fit_candidate(CANDIDATES[i], X, y, cutoff) for i in {0, winner, alternate}}
+    candidates = candidates_for_history(14 + cutoff, legacy)
+    winner, alternate, experiment = tune(X, y, values, dates, cutoff, horizon, candidates)
+    fitted = {i: fit_candidate(candidates[i], X, y, cutoff) for i in {0, winner, alternate}}
     model = fitted[winner]
-    test_pred = np.maximum(0, model.predict(X.iloc[cutoff:][CANDIDATES[winner][1]]))
+    test_pred = np.maximum(0, model.predict(X.iloc[cutoff:][candidates[winner][1]]))
     y_test = y[cutoff:]
     horizon_eval = horizon_backtest(model, values, dates, 14+cutoff, horizon)
     if horizon_eval['available']:
         for label, idx in [('original', 0), ('alternative', alternate)]:
             horizon_eval[label] = (horizon_eval['xgboost'] if idx == winner else
                 horizon_backtest(fitted[idx], values, dates, 14+cutoff, horizon)['xgboost'])
-    final = fit_candidate(CANDIDATES[winner], X, y, len(X))
+    final = fit_candidate(candidates[winner], X, y, len(X))
     gains = final.get_booster().get_score(importance_type='gain')
     total_gain = sum(gains.values())
     importance = [{'feature': f, 'gainPercent': round(100*gains.get(f,0)/total_gain,2) if total_gain else 0}
-                  for f in sorted(CANDIDATES[winner][1], key=lambda f: -gains.get(f,0)) if f != 'time_index']
-    if CANDIDATES[winner][0] == 'trend':
+                  for f in sorted(candidates[winner][1], key=lambda f: -gains.get(f,0)) if f != 'time_index']
+    if candidates[winner][0] == 'trend':
         experiment['trendSlopePerDay'] = round(float(model.slope), 6)
     future_dates = [dates[-1]+timedelta(days=i) for i in range(1,horizon+1)]
     future_values = recursive_predictions(final, future_dates, values, max(500.0,float(max(values))*3.0))
