@@ -25,7 +25,7 @@ router.get('/latest',wrap(async(req,res)=>{
 }));
 router.post('/train',wrap(async(req,res)=>{
  const {productId,horizon=7}=req.body||{};
- if(!safeId(productId)||![7,14,30].includes(Number(horizon)))return res.status(400).json({message:'Pilih produk dan horizon 7, 14, atau 30 hari.'});
+ if(!safeId(productId)||!(typeof horizon==='number'||['7','14','30'].includes(horizon))||![7,14,30].includes(Number(horizon)))return res.status(400).json({message:'Pilih produk dan horizon 7, 14, atau 30 hari.'});
  const product=await Product.findOne({_id:productId,owner:req.userId}).lean();if(!product)return res.status(404).json({message:'Produk tidak ditemukan.'});
  const today=dateKey(new Date());
  const daily=await DailySale.find({owner:req.userId,product:productId,date:{$lt:today}}).sort({date:1}).select('date quantity isDemo source -_id').limit(1801).lean();

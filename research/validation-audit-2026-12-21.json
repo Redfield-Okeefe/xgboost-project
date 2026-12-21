@@ -1,0 +1,531 @@
+{
+  "xgboost": "3.4.1",
+  "numpy": "2.3.5",
+  "pandas": "2.2.3",
+  "protocol": "Internal recursive chronological holdout; same dates and weekly baseline; synthetic UCI-derived dataset.",
+  "cases_passed": 54,
+  "forecast_days_verified": 918,
+  "summary": [
+    {
+      "horizon": 7,
+      "cases": 18,
+      "observations_per_case": 70,
+      "mean_mae": 3.3633,
+      "mean_baseline_mae": 4.5517,
+      "mean_rmse": 7.0433,
+      "wins": 15,
+      "ties": 0,
+      "losses": 3
+    },
+    {
+      "horizon": 14,
+      "cases": 18,
+      "observations_per_case": 70,
+      "mean_mae": 3.2417,
+      "mean_baseline_mae": 4.7761,
+      "mean_rmse": 7.0039,
+      "wins": 14,
+      "ties": 0,
+      "losses": 4
+    },
+    {
+      "horizon": 30,
+      "cases": 18,
+      "observations_per_case": 60,
+      "mean_mae": 3.2422,
+      "mean_baseline_mae": 3.7567,
+      "mean_rmse": 6.8422,
+      "wins": 10,
+      "ties": 0,
+      "losses": 8
+    }
+  ],
+  "cases": [
+    {
+      "sku": "SIM-01",
+      "horizon": 7,
+      "selected": "extended",
+      "observations": 70,
+      "mae": 0.62,
+      "baseline_mae": 0.71,
+      "rmse": 1.74
+    },
+    {
+      "sku": "SIM-01",
+      "horizon": 14,
+      "selected": "trend",
+      "observations": 70,
+      "mae": 0.56,
+      "baseline_mae": 0.83,
+      "rmse": 1.75
+    },
+    {
+      "sku": "SIM-01",
+      "horizon": 30,
+      "selected": "trend",
+      "observations": 60,
+      "mae": 0.37,
+      "baseline_mae": 0.33,
+      "rmse": 1.04
+    },
+    {
+      "sku": "SIM-02",
+      "horizon": 7,
+      "selected": "original",
+      "observations": 70,
+      "mae": 0.42,
+      "baseline_mae": 0.51,
+      "rmse": 1.13
+    },
+    {
+      "sku": "SIM-02",
+      "horizon": 14,
+      "selected": "regularized",
+      "observations": 70,
+      "mae": 0.42,
+      "baseline_mae": 0.39,
+      "rmse": 1.1
+    },
+    {
+      "sku": "SIM-02",
+      "horizon": 30,
+      "selected": "extended",
+      "observations": 60,
+      "mae": 0.42,
+      "baseline_mae": 0.33,
+      "rmse": 1.18
+    },
+    {
+      "sku": "SIM-03",
+      "horizon": 7,
+      "selected": "trend",
+      "observations": 70,
+      "mae": 0.3,
+      "baseline_mae": 0.53,
+      "rmse": 1.01
+    },
+    {
+      "sku": "SIM-03",
+      "horizon": 14,
+      "selected": "trend",
+      "observations": 70,
+      "mae": 0.3,
+      "baseline_mae": 0.63,
+      "rmse": 1.01
+    },
+    {
+      "sku": "SIM-03",
+      "horizon": 30,
+      "selected": "trend",
+      "observations": 60,
+      "mae": 0.23,
+      "baseline_mae": 0.27,
+      "rmse": 0.86
+    },
+    {
+      "sku": "SIM-04",
+      "horizon": 7,
+      "selected": "extended",
+      "observations": 70,
+      "mae": 0.91,
+      "baseline_mae": 0.83,
+      "rmse": 1.6
+    },
+    {
+      "sku": "SIM-04",
+      "horizon": 14,
+      "selected": "trend",
+      "observations": 70,
+      "mae": 1.4,
+      "baseline_mae": 1.13,
+      "rmse": 1.91
+    },
+    {
+      "sku": "SIM-04",
+      "horizon": 30,
+      "selected": "extended",
+      "observations": 60,
+      "mae": 1.12,
+      "baseline_mae": 1.48,
+      "rmse": 2.04
+    },
+    {
+      "sku": "SIM-05",
+      "horizon": 7,
+      "selected": "trend",
+      "observations": 70,
+      "mae": 1.77,
+      "baseline_mae": 3.23,
+      "rmse": 6.59
+    },
+    {
+      "sku": "SIM-05",
+      "horizon": 14,
+      "selected": "trend",
+      "observations": 70,
+      "mae": 1.77,
+      "baseline_mae": 4.7,
+      "rmse": 6.59
+    },
+    {
+      "sku": "SIM-05",
+      "horizon": 30,
+      "selected": "trend",
+      "observations": 60,
+      "mae": 1.99,
+      "baseline_mae": 1.92,
+      "rmse": 7.11
+    },
+    {
+      "sku": "SIM-06",
+      "horizon": 7,
+      "selected": "regularized",
+      "observations": 70,
+      "mae": 0.43,
+      "baseline_mae": 0.26,
+      "rmse": 0.75
+    },
+    {
+      "sku": "SIM-06",
+      "horizon": 14,
+      "selected": "regularized",
+      "observations": 70,
+      "mae": 0.42,
+      "baseline_mae": 0.31,
+      "rmse": 0.73
+    },
+    {
+      "sku": "SIM-06",
+      "horizon": 30,
+      "selected": "regularized",
+      "observations": 60,
+      "mae": 0.42,
+      "baseline_mae": 0.2,
+      "rmse": 0.74
+    },
+    {
+      "sku": "SIM-07",
+      "horizon": 7,
+      "selected": "regularized",
+      "observations": 70,
+      "mae": 2.1,
+      "baseline_mae": 2.46,
+      "rmse": 3.78
+    },
+    {
+      "sku": "SIM-07",
+      "horizon": 14,
+      "selected": "regularized",
+      "observations": 70,
+      "mae": 1.97,
+      "baseline_mae": 2.57,
+      "rmse": 3.69
+    },
+    {
+      "sku": "SIM-07",
+      "horizon": 30,
+      "selected": "extended",
+      "observations": 60,
+      "mae": 1.57,
+      "baseline_mae": 1.67,
+      "rmse": 3.63
+    },
+    {
+      "sku": "SIM-08",
+      "horizon": 7,
+      "selected": "original",
+      "observations": 70,
+      "mae": 2.92,
+      "baseline_mae": 3.99,
+      "rmse": 5.83
+    },
+    {
+      "sku": "SIM-08",
+      "horizon": 14,
+      "selected": "extended",
+      "observations": 70,
+      "mae": 2.79,
+      "baseline_mae": 4.21,
+      "rmse": 5.77
+    },
+    {
+      "sku": "SIM-08",
+      "horizon": 30,
+      "selected": "original",
+      "observations": 60,
+      "mae": 2.2,
+      "baseline_mae": 2.82,
+      "rmse": 4.56
+    },
+    {
+      "sku": "SIM-09",
+      "horizon": 7,
+      "selected": "extended",
+      "observations": 70,
+      "mae": 3.61,
+      "baseline_mae": 4.76,
+      "rmse": 6.88
+    },
+    {
+      "sku": "SIM-09",
+      "horizon": 14,
+      "selected": "regularized",
+      "observations": 70,
+      "mae": 3.5,
+      "baseline_mae": 5.37,
+      "rmse": 6.75
+    },
+    {
+      "sku": "SIM-09",
+      "horizon": 30,
+      "selected": "regularized",
+      "observations": 60,
+      "mae": 3.63,
+      "baseline_mae": 5.6,
+      "rmse": 6.72
+    },
+    {
+      "sku": "SIM-10",
+      "horizon": 7,
+      "selected": "original",
+      "observations": 70,
+      "mae": 3.03,
+      "baseline_mae": 4.14,
+      "rmse": 7.3
+    },
+    {
+      "sku": "SIM-10",
+      "horizon": 14,
+      "selected": "trend",
+      "observations": 70,
+      "mae": 2.54,
+      "baseline_mae": 5.73,
+      "rmse": 6.85
+    },
+    {
+      "sku": "SIM-10",
+      "horizon": 30,
+      "selected": "trend",
+      "observations": 60,
+      "mae": 2.75,
+      "baseline_mae": 5.8,
+      "rmse": 7.34
+    },
+    {
+      "sku": "SIM-11",
+      "horizon": 7,
+      "selected": "extended",
+      "observations": 70,
+      "mae": 2.59,
+      "baseline_mae": 3.91,
+      "rmse": 6.94
+    },
+    {
+      "sku": "SIM-11",
+      "horizon": 14,
+      "selected": "regularized",
+      "observations": 70,
+      "mae": 3.08,
+      "baseline_mae": 5.5,
+      "rmse": 6.99
+    },
+    {
+      "sku": "SIM-11",
+      "horizon": 30,
+      "selected": "extended",
+      "observations": 60,
+      "mae": 3.5,
+      "baseline_mae": 3.17,
+      "rmse": 7.77
+    },
+    {
+      "sku": "SIM-12",
+      "horizon": 7,
+      "selected": "regularized",
+      "observations": 70,
+      "mae": 2.88,
+      "baseline_mae": 3.23,
+      "rmse": 5.48
+    },
+    {
+      "sku": "SIM-12",
+      "horizon": 14,
+      "selected": "regularized",
+      "observations": 70,
+      "mae": 2.9,
+      "baseline_mae": 3.54,
+      "rmse": 5.58
+    },
+    {
+      "sku": "SIM-12",
+      "horizon": 30,
+      "selected": "regularized",
+      "observations": 60,
+      "mae": 1.75,
+      "baseline_mae": 1.35,
+      "rmse": 3.52
+    },
+    {
+      "sku": "SIM-13",
+      "horizon": 7,
+      "selected": "robust",
+      "observations": 70,
+      "mae": 5.15,
+      "baseline_mae": 8.49,
+      "rmse": 11.83
+    },
+    {
+      "sku": "SIM-13",
+      "horizon": 14,
+      "selected": "robust",
+      "observations": 70,
+      "mae": 5.22,
+      "baseline_mae": 8.51,
+      "rmse": 11.65
+    },
+    {
+      "sku": "SIM-13",
+      "horizon": 30,
+      "selected": "robust",
+      "observations": 60,
+      "mae": 5.72,
+      "baseline_mae": 7.08,
+      "rmse": 12.31
+    },
+    {
+      "sku": "SIM-14",
+      "horizon": 7,
+      "selected": "robust",
+      "observations": 70,
+      "mae": 6.02,
+      "baseline_mae": 9.49,
+      "rmse": 12.22
+    },
+    {
+      "sku": "SIM-14",
+      "horizon": 14,
+      "selected": "robust",
+      "observations": 70,
+      "mae": 6.04,
+      "baseline_mae": 10.0,
+      "rmse": 12.25
+    },
+    {
+      "sku": "SIM-14",
+      "horizon": 30,
+      "selected": "robust",
+      "observations": 60,
+      "mae": 6.77,
+      "baseline_mae": 6.82,
+      "rmse": 13.29
+    },
+    {
+      "sku": "SIM-15",
+      "horizon": 7,
+      "selected": "robust",
+      "observations": 70,
+      "mae": 6.45,
+      "baseline_mae": 9.47,
+      "rmse": 13.5
+    },
+    {
+      "sku": "SIM-15",
+      "horizon": 14,
+      "selected": "robust",
+      "observations": 70,
+      "mae": 6.44,
+      "baseline_mae": 8.5,
+      "rmse": 13.51
+    },
+    {
+      "sku": "SIM-15",
+      "horizon": 30,
+      "selected": "robust",
+      "observations": 60,
+      "mae": 6.8,
+      "baseline_mae": 6.58,
+      "rmse": 13.58
+    },
+    {
+      "sku": "SIM-16",
+      "horizon": 7,
+      "selected": "regularized",
+      "observations": 70,
+      "mae": 10.83,
+      "baseline_mae": 14.19,
+      "rmse": 19.31
+    },
+    {
+      "sku": "SIM-16",
+      "horizon": 14,
+      "selected": "robust",
+      "observations": 70,
+      "mae": 8.75,
+      "baseline_mae": 13.49,
+      "rmse": 19.2
+    },
+    {
+      "sku": "SIM-16",
+      "horizon": 30,
+      "selected": "robust",
+      "observations": 60,
+      "mae": 9.88,
+      "baseline_mae": 13.62,
+      "rmse": 20.84
+    },
+    {
+      "sku": "SIM-17",
+      "horizon": 7,
+      "selected": "robust",
+      "observations": 70,
+      "mae": 4.62,
+      "baseline_mae": 6.69,
+      "rmse": 9.83
+    },
+    {
+      "sku": "SIM-17",
+      "horizon": 14,
+      "selected": "robust",
+      "observations": 70,
+      "mae": 4.58,
+      "baseline_mae": 6.13,
+      "rmse": 9.8
+    },
+    {
+      "sku": "SIM-17",
+      "horizon": 30,
+      "selected": "robust",
+      "observations": 60,
+      "mae": 4.74,
+      "baseline_mae": 5.3,
+      "rmse": 10.26
+    },
+    {
+      "sku": "SIM-18",
+      "horizon": 7,
+      "selected": "robust",
+      "observations": 70,
+      "mae": 5.89,
+      "baseline_mae": 5.04,
+      "rmse": 11.06
+    },
+    {
+      "sku": "SIM-18",
+      "horizon": 14,
+      "selected": "robust",
+      "observations": 70,
+      "mae": 5.67,
+      "baseline_mae": 4.43,
+      "rmse": 10.94
+    },
+    {
+      "sku": "SIM-18",
+      "horizon": 30,
+      "selected": "robust",
+      "observations": 60,
+      "mae": 4.5,
+      "baseline_mae": 3.28,
+      "rmse": 6.37
+    }
+  ]
+}

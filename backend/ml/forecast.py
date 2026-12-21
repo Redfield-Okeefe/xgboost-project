@@ -7,6 +7,7 @@ Input: {"rows":[{"date":"YYYY-MM-DD","quantity":12},...],"horizon":7}
 No external network needed. The model is fitted on incoming user-scoped data.
 """
 import json
+import re
 import sys
 import time
 from datetime import timedelta
@@ -65,7 +66,11 @@ def series_from_rows(rows):
     df = pd.DataFrame(rows)
     if not {'date', 'quantity'}.issubset(df.columns):
         raise ValueError('Kolom date dan quantity harus tersedia.')
-    df['date'] = pd.to_datetime(df['date'], errors='raise', utc=True).dt.tz_localize(None)
+    if not df['date'].map(lambda v: isinstance(v, str) and re.fullmatch(r'[0-9]{4}-[0-9]{2}-[0-9]{2}', v) is not None).all():
+        raise ValueError('Tanggal harus menggunakan format YYYY-MM-DD.')
+    df['date'] = pd.to_datetime(df['date'], format='%Y-%m-%d', errors='raise')
+    if df['quantity'].map(lambda v: isinstance(v, (bool, np.bool_))).any():
+        raise ValueError('Quantity harus berupa angka, bukan boolean.')
     df['quantity'] = pd.to_numeric(df['quantity'], errors='raise')
     if not np.isfinite(df['quantity'].to_numpy(dtype=float)).all() or (df['quantity'] < 0).any():
         raise ValueError('Quantity tidak boleh negatif atau kosong.')
@@ -274,9 +279,12 @@ def candidates_for_history(training_days, legacy=False):
 
 def train(payload, *, legacy=False):
     started = time.perf_counter()
-    horizon = int(payload.get('horizon', 7))
-    if horizon not in (7, 14, 30):
+    horizon = payload.get('horizon', 7)
+    if isinstance(horizon, str) and horizon in ('7', '14', '30'):
+        horizon = int(horizon)
+    if isinstance(horizon, bool) or not isinstance(horizon, (int, float)) or horizon not in (7, 14, 30):
         raise ValueError('Horizon hanya boleh 7, 14 atau 30 hari.')
+    horizon = int(horizon)
     series = series_from_rows(payload['rows'])
     values = series.to_numpy(dtype=float)
     dates = series.index

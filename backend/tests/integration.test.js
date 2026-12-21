@@ -61,6 +61,10 @@ test('replica set: auth, demo seed, stock consistency, isolation, actual XGBoost
  for(const invalid of [{price:null},{stock:''},{stock:true},{minStock:[]},{category:{}},{sku:'x'.repeat(121)}])assert.equal((await req('/products',{method:'POST',token,body:{name:'Invalid',sku:'INVALID',category:'Minuman',price:1,stock:1,...invalid}})).status,400);
  const p=await req('/products',{method:'POST',token,body:{name:'Test product',sku:'TEST-001',category:'Minuman',price:17000,stock:10,minStock:3}});assert.equal(p.status,201);
  const productId=p.data._id;
+ for(const horizon of [7.5,14.9,[7],{},true,null,'7.5','0x7']){
+  assert.equal((await req('/forecast/train',{method:'POST',token,body:{productId,horizon}})).status,400);
+  assert.equal((await req('/forecast/train-simulation',{method:'POST',token,body:{sku:research.data.products[0].sku,horizon}})).status,400);
+ }
  assert.equal((await req('/products/'+productId,{method:'PATCH',token,body:{stock:null}})).status,400);
  assert.equal((await req('/sales',{method:'POST',token,body:{productId,quantity:true}})).status,400);
  const results=await Promise.all([req('/sales',{method:'POST',token,body:{productId,quantity:6}}),req('/sales',{method:'POST',token,body:{productId,quantity:6}})]);
@@ -142,8 +146,21 @@ test('replica set: auth, demo seed, stock consistency, isolation, actual XGBoost
  assert.equal((await req('/history/import',{method:'POST',token:bt,body:{csv:gapCsv,fingerprint:gapPreview.data.fingerprint}})).status,201);
  assert.equal((await req('/forecast/train',{method:'POST',token:bt,body:{productId:p1.data._id,horizon:7}})).status,422);
  const demo=await Product.findOne({owner,isDemo:true});
+ const beforeRuns=await ForecastRun.countDocuments({owner});
+ const demoInput={productId:String(demo._id),horizon:7};
+ assert.equal((await req('/forecast/train',{method:'POST',body:demoInput})).status,401);
+ assert.equal((await req('/forecast/train',{method:'POST',token:bt,body:demoInput})).status,404);
+ const sampleDay=await DailySale.findOne({owner,product:demo._id,date:{$lt:dateAt(0)}});
+ assert.ok(sampleDay);
+ try{
+  await DailySale.updateOne({_id:sampleDay._id},{$set:{isDemo:false}});
+  const mixed=await req('/forecast/train',{method:'POST',token,body:demoInput});
+  assert.equal(mixed.status,422);assert.match(mixed.data.message,/tidak boleh dicampur/);
+  assert.equal(await ForecastRun.countDocuments({owner}),beforeRuns);
+ }finally{await DailySale.updateOne({_id:sampleDay._id},{$set:{isDemo:true}});}
  const prediction=await req('/forecast/train',{method:'POST',token,body:{productId:String(demo._id),horizon:7}});
  assert.equal(prediction.status,200,JSON.stringify(prediction.data));assert.equal(prediction.data.predictions.length,7);assert.ok(Number.isFinite(prediction.data.metrics.mae));
+ assert.equal(prediction.data.trainedRows,180);assert.equal(prediction.data.lastDataDate,dateAt(1));
  const evaluation=prediction.data.metrics.horizonBacktest;assert.equal(evaluation.available,true);assert.equal(evaluation.horizon,7);assert.equal(evaluation.xgboost.testCount,evaluation.baseline.testCount);
  const latest=await req('/forecast/latest?productId='+demo._id,{token});assert.equal(latest.status,200);assert.equal(latest.data._id,prediction.data._id);
  assert.equal((await req('/forecast/latest?productId='+demo._id,{token:bt})).data,null);

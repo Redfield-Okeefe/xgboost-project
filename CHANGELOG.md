@@ -1,5 +1,13 @@
 # Changelog development
 
+## 21 Desember 2026 — Salestra Research Fase 5 dan audit akhir
+
+- Dataset penelitian terpisah: 18 produk × 364 hari, katalog read-only, model XGBoost dan TreeSHAP per tanggal.
+- Audit ulang 54 kombinasi produk/horizon, 918 estimasi harian; perbandingan holdout kronologis terhadap seasonal naive. Hasil terperinci ada pada research/validation-audit-2026-12-21.json.
+- Validasi input Python lebih ketat untuk format tanggal, boolean, serta horizon non-integer; validasi permintaan workspace juga menolak tipe yang tidak sesuai. Regresi Python kini mencakup tes backend/tests pada CI.
+- Ringkasan mendukung tren pendapatan 365 hari; laporan mendukung 10–100 baris, nomor urut lintas halaman dan navigasi numerik. Chevron sidebar tanpa garis kotak.
+- README ditata ulang dan dokumen FORECAST_VALIDATION diperbarui.
+
 ## Auth interaction refinement
 
 - Registration opens in a responsive native dialog over the login page.
@@ -57,3 +65,4 @@
 - Penguatan konsistensi transaksi dengan MongoDB ACID replica set.
 - Audit ketentuan pemanfaatan kode P.I.R.E. jika ingin memodifikasi repository aslinya.
 - Pembuatan diagram BAB III setelah fitur stabil.
+

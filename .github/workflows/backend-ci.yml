@@ -22,7 +22,7 @@ jobs:
           python-version: '3.12'
       - run: docker compose -f docker-compose.dev.yml up -d --wait --wait-timeout 180
       - run: python -m pip install -r backend/ml/requirements.txt pytest
-      - run: python -m pytest tests/test_forecast.py -q
+      - run: python -m pytest tests/test_forecast.py backend/tests -q
       - working-directory: backend
         run: npm install --no-audit --no-fund && npm audit --omit=dev --audit-level=high && npm run check && npm test
         env:
@@ -49,3 +49,4 @@ jobs:
             /tmp/salestra-browser-api.log
       - if: always()
         run: docker compose -f docker-compose.dev.yml down -v
+
