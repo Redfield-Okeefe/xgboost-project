@@ -10,7 +10,7 @@ import time
 from datetime import timedelta
 import numpy as np
 import pandas as pd
-from xgboost import XGBRegressor
+from xgboost import XGBRegressor, DMatrix
 from sklearn.metrics import mean_absolute_error
 
 FEATURES = ['dayofweek', 'month', 'dayofyear', 'is_weekend', 'lag1', 'lag7', 'lag14', 'rolling7', 'rolling14']
@@ -83,7 +83,7 @@ def series_from_rows(rows):
     return series
 
 
-def recursive_predictions(model, target_dates, observed, cap):
+def recursive_predictions(model, target_dates, observed, cap, *, explanation=None):
     """Forecast an entire block without reading actuals inside that block."""
     history = list(observed)
     predictions = []
@@ -95,6 +95,7 @@ def recursive_predictions(model, target_dates, observed, cap):
     if fast:
         names = list(estimator.feature_names_in_)
         row = np.empty((1, len(names)), dtype=np.float32)
+    explanation_rows, explanation_bases, explanation_raw = [], [], []
     for date in target_dates:
         features = features_for(date, history, demand='lag28' in columns)
         if fast:
@@ -108,8 +109,31 @@ def recursive_predictions(model, target_dates, observed, cap):
         else:
             raw = float(model.predict(pd.DataFrame([features], columns=columns))[0])
         value = min(max(0.0, raw), cap)
+        if explanation is not None and fast:
+            explanation_rows.append(row[0].copy())
+            explanation_bases.append(base)
+            explanation_raw.append(raw)
         predictions.append(value)
         history.append(value)
+    if explanation is not None and explanation_rows:
+        # Batch exact TreeSHAP on the same recursive inputs used for inference.
+        contrib = estimator.get_booster().predict(
+            DMatrix(np.asarray(explanation_rows), feature_names=names),
+            pred_contribs=True, approx_contribs=False)
+        explanation.update({
+            'method': 'TreeSHAP', 'scope': 'final_refit_recursive_forecast',
+            'trendAdjusted': trend,
+            'days': [
+                {'date': date.strftime('%Y-%m-%d'), 'bias': float(c[-1]),
+                 'trendBase': float(base), 'raw': float(raw),
+                 'adjustment': float(value-raw),
+                 'prediction': round(float(value), 1),
+                 'features': [{'feature': name, 'value': float(v) if np.isfinite(v) else None,
+                               'contribution': float(shap)}
+                              for name, v, shap in zip(names, row_values, c[:-1])]}
+                for date, c, base, raw, value, row_values in zip(
+                    target_dates, contrib, explanation_bases, explanation_raw,
+                    predictions, explanation_rows)]})
     return np.asarray(predictions, dtype=float)
 
 
@@ -273,7 +297,7 @@ def train(payload, *, legacy=False):
 
     experiment['sparseHistory'] = bool(sparse)
     if not legacy:
-        experiment['modelVersion'] = 'salestra-f3'
+        experiment['modelVersion'] = 'salestra-f5'
     fitted = {i: fit_candidate(candidates[i], X, y, cutoff) for i in {0, winner, alternate}}
     model = fitted[winner]
     test_pred = np.maximum(0, model.predict(X.iloc[cutoff:][candidates[winner][1]]))
@@ -291,7 +315,8 @@ def train(payload, *, legacy=False):
     if candidates[winner][0] == 'trend':
         experiment['trendSlopePerDay'] = round(float(model.slope), 6)
     future_dates = [dates[-1]+timedelta(days=i) for i in range(1,horizon+1)]
-    future_values = recursive_predictions(final, future_dates, values, max(500.0,float(max(values))*3.0))
+    explanation = {}
+    future_values = recursive_predictions(final, future_dates, values, max(500.0,float(max(values))*3.0), explanation=explanation)
     future = [{'date': d.strftime('%Y-%m-%d'), 'quantity': round(float(v),1)}
               for d,v in zip(future_dates,future_values)]
     test_idx = dates[14+cutoff:]
@@ -302,7 +327,7 @@ def train(payload, *, legacy=False):
                         'split':'Kronologis 80% train / 20% test setelah 14 hari warmup',
                         'note':'Evaluasi satu-langkah: fitur lag pada test menggunakan data aktual sebelumnya.',
                         'horizonBacktest':horizon_eval, 'experiment':experiment,
-                        'featureImportance':importance, 'elapsedSeconds':round(time.perf_counter()-started,2),
+                        'featureImportance':importance, 'explanation':explanation, 'elapsedSeconds':round(time.perf_counter()-started,2),
                         'dataQuality':{'days':len(values), 'zeroDays':int((values==0).sum()),
                                        'from':dates[0].strftime('%Y-%m-%d'), 'to':dates[-1].strftime('%Y-%m-%d')}},
             'testPreview':test_preview,'history':recent,'predictions':future,

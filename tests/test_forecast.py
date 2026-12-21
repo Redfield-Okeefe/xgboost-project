@@ -110,8 +110,8 @@ def test_tuning_is_train_only_and_comparison_is_fair():
     b = json.loads(call(rows, 14).stdout)
     m = a['metrics']
     assert m['experiment'] == b['metrics']['experiment']
-    assert m['experiment']['folds'] == 2
-    assert len(m['experiment']['candidates']) == 4
+    assert m['experiment']['folds'] == 3
+    assert {c['id'] for c in m['experiment']['candidates']} == {'original','regularized','extended','trend','robust'}
     assert m['horizonBacktest']['original']['testCount'] == m['horizonBacktest']['xgboost']['testCount']
     assert m['horizonBacktest']['alternative']['testCount'] == m['horizonBacktest']['baseline']['testCount']
     assert m['rmse'] >= m['mae']
@@ -124,4 +124,5 @@ def test_duplicate_date_is_rejected():
     p = call(rows + [rows[0]])
     assert p.returncode != 0
     assert 'duplikat' in p.stderr.lower()
+
 

@@ -3,7 +3,22 @@ import { auth } from '../middleware/auth.js';
 import { Product, DailySale, ForecastRun } from '../models/index.js';
 import { wrap, safeId, dateKey } from '../services/utils.js';
 import { runForecast } from '../services/python.js';
+import { simulationCatalog, simulationInput } from '../services/researchSimulation.js';
 const router=Router();router.use(auth);
+// Research scenarios are read-only and never enter operational MongoDB collections.
+router.get('/simulation', (_req,res) => {
+ if(process.env.DEMO_MODE!=='true')return res.json({enabled:false,products:[]});
+ res.json({enabled:true,...simulationCatalog()});
+});
+router.post('/train-simulation',wrap(async(req,res)=>{
+ if(process.env.DEMO_MODE!=='true')return res.status(403).json({message:'Mode data demo dinonaktifkan.'});
+ const {sku,horizon=7}=req.body||{};
+ const input=simulationInput(sku,horizon);
+ if(!input)return res.status(400).json({message:'Pilih produk simulasi dan horizon 7, 14, atau 30 hari.'});
+ const result=await runForecast(input);
+ res.json({...result,productName:input.productName,horizon:input.horizon,
+  dataSource:'Simulasi penelitian UCI · bukan data UMKM aktual',simulation:true});
+}));
 router.get('/latest',wrap(async(req,res)=>{
  const {productId}=req.query;if(!safeId(productId))return res.status(400).json({message:'Pilih produk.'});
  const x=await ForecastRun.findOne({owner:req.userId,product:productId}).sort({createdAt:-1}).lean();res.json(x||null);
@@ -28,3 +43,4 @@ router.post('/train',wrap(async(req,res)=>{
  res.json(saved);
 }));
 export default router;
+

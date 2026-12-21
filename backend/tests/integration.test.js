@@ -5,7 +5,7 @@ import {randomUUID} from 'node:crypto';
 import {createApp} from '../src/app.js';
 import {connectDatabase} from '../src/services/database.js';
 import {checkPython} from '../src/services/python.js';
-import {Product,Sale,DailySale} from '../src/models/index.js';
+import {Product,Sale,DailySale,ForecastRun} from '../src/models/index.js';
 
 test('replica set: auth, demo seed, stock consistency, isolation, actual XGBoost', {timeout:180000}, async t=>{
  const uri=process.env.TEST_MONGO_URI;
@@ -41,6 +41,20 @@ test('replica set: auth, demo seed, stock consistency, isolation, actual XGBoost
  assert.equal((await req('/auth/login',{method:'POST',body:a})).status,200);
  assert.equal((await req('/auth/me',{token})).data.user.id,owner);
  const empty=await req('/analytics/summary',{token});assert.equal(empty.status,200);assert.equal(empty.data.products,0);assert.equal(empty.data.revenue30d,0);
+ // Research simulation authenticates, uses the real Python model, and never writes to MongoDB.
+ assert.equal((await req('/forecast/simulation')).status,401);
+ const research=await req('/forecast/simulation',{token});
+ assert.equal(research.data.products.length,18);
+ assert.equal((await req('/forecast/train-simulation',{token,method:'POST',body:{sku:'unknown',horizon:7}})).status,400);
+ const researchResult=await req('/forecast/train-simulation',{token,method:'POST',body:{sku:research.data.products[0].sku,horizon:7}});
+ assert.equal(researchResult.status,200,JSON.stringify(researchResult.data));
+ assert.equal(researchResult.data.simulation,true);
+ assert.equal(researchResult.data.metrics.explanation.days.length,7);
+ for(const model of [Product,Sale,DailySale,ForecastRun])assert.equal(await model.countDocuments({owner}),0);
+ process.env.DEMO_MODE='false';
+ assert.equal((await req('/forecast/simulation',{token})).data.enabled,false);
+ assert.equal((await req('/forecast/train-simulation',{token,method:'POST',body:{sku:research.data.products[0].sku,horizon:7}})).status,403);
+ process.env.DEMO_MODE='true';
  const seed=await Promise.all([req('/demo/seed',{method:'POST',token}),req('/demo/seed',{method:'POST',token})]);
  assert.deepEqual(seed.map(x=>x.status).sort(),[201,409]);
  assert.equal(await Product.countDocuments({owner}),6);assert.equal(await Sale.countDocuments({owner}),14);assert.equal(await DailySale.countDocuments({owner}),1086);
@@ -161,3 +175,4 @@ test('replica set: auth, demo seed, stock consistency, isolation, actual XGBoost
 
 
 });
+
