@@ -18,14 +18,31 @@ FEATURES = ['dayofweek', 'month', 'dayofyear', 'is_weekend', 'lag1', 'lag7', 'la
 
 EXTRA_FEATURES = ['rolling7_std', 'lag_change', 'is_month_end']
 ALL_FEATURES = FEATURES + EXTRA_FEATURES
+ROBUST_FEATURES = ['dayofweek', 'is_weekend', 'lag7', 'lag14', 'lag21', 'lag28',
+                   'median28', 'zero_share28', 'positive_mean28', 'days_since_sale']
 
 
-def features_for(day, previous):
+def demand_features(previous):
+    # Keep the 14-day warmup. XGBoost handles unavailable long lags as missing.
+    recent = previous[-28:]
+    positive = [v for v in recent if v > 0]
+    return {
+        'lag21': float(recent[-21]) if len(recent) >= 21 else np.nan,
+        'lag28': float(recent[-28]) if len(recent) >= 28 else np.nan,
+        'median28': float(np.median(recent)),
+        'zero_share28': 1 - len(positive) / len(recent),
+        'positive_mean28': float(sum(positive) / len(positive)) if positive else 0.,
+        'days_since_sale': next((i for i, v in enumerate(reversed(recent), 1) if v > 0), len(recent)+1),
+    }
+
+
+def features_for(day, previous, *, demand=False):
     """Only use observations strictly before target day."""
     arr = list(previous)
     if len(arr) < 14:
         raise ValueError('Minimal 14 hari sebelumnya diperlukan untuk membentuk fitur.')
     return {
+        **(demand_features(arr) if demand else {}),
         'time_index': len(arr),
         'dayofweek': int(day.weekday()),
         'month': int(day.month),
@@ -70,8 +87,9 @@ def recursive_predictions(model, target_dates, observed, cap):
     """Forecast an entire block without reading actuals inside that block."""
     history = list(observed)
     predictions = []
+    columns = getattr(model, 'feature_names_in_', FEATURES)
     for date in target_dates:
-        row = pd.DataFrame([features_for(date, history)], columns=getattr(model, 'feature_names_in_', FEATURES))
+        row = pd.DataFrame([features_for(date, history, demand='lag28' in columns)], columns=columns)
         value = min(max(0.0, float(model.predict(row)[0])), cap)
         predictions.append(value)
         history.append(value)
@@ -131,6 +149,9 @@ CANDIDATES = [
     ('trend', ['time_index','dayofweek','is_weekend','lag1','lag7','lag14','rolling7','rolling14'],
      {**BASE_PARAMS, 'max_depth': 2, 'n_estimators': 60, 'learning_rate': 0.05,
       'min_child_weight': 4, 'reg_lambda': 5}),
+    ('robust', ROBUST_FEATURES,
+     {**BASE_PARAMS, 'objective': 'reg:absoluteerror', 'max_depth': 2, 'n_estimators': 60,
+      'learning_rate': 0.045, 'min_child_weight': 5, 'reg_lambda': 4}),
 ]
 
 
@@ -168,14 +189,15 @@ def fit_candidate(candidate, X, y, end):
     return model
 
 
-def tune(X, y, values, dates, cutoff, horizon, candidates):
-    # Two expanding-window origins entirely before the final holdout.
+def tune(X, y, values, dates, cutoff, horizon, candidates, *, max_folds=3):
+    # Add a third origin when possible without shortening the validation horizon.
     validation_horizon = max(h for h in (7, 14, 30)
                              if h <= horizon and cutoff - 2*h >= 30)
+    folds = 3 if max_folds >= 3 and cutoff - 3*validation_horizon >= 30 else 2
     scores = []
     for c in candidates:
         errors = []
-        for origin in (cutoff-2*validation_horizon, cutoff-validation_horizon):
+        for origin in range(cutoff-folds*validation_horizon, cutoff, validation_horizon):
             model = fit_candidate(c, X, y, origin)
             start = 14+origin
             known = values[:start]
@@ -186,7 +208,7 @@ def tune(X, y, values, dates, cutoff, horizon, candidates):
     alternate = min(range(1, len(scores)), key=lambda i: scores[i])
     winner = min(range(len(scores)), key=lambda i: scores[i])
     experiment = {'selected': candidates[winner][0], 'alternative': candidates[alternate][0],
-                  'folds': 2, 'validationHorizon': validation_horizon, 'trainingEnd': dates[13+cutoff].strftime('%Y-%m-%d'),
+                  'folds': folds, 'validationHorizon': validation_horizon, 'trainingEnd': dates[13+cutoff].strftime('%Y-%m-%d'),
                   'holdoutStart': dates[14+cutoff].strftime('%Y-%m-%d'),
                   'candidates': [{'id': c[0], 'mae': round(score, 4), 'parameters': c[2],
                                   'features': list(c[1])} for c, score in zip(candidates, scores)]}
@@ -212,13 +234,24 @@ def train(payload, *, legacy=False):
     series = series_from_rows(payload['rows'])
     values = series.to_numpy(dtype=float)
     dates = series.index
-    X = pd.DataFrame([features_for(dates[i], values[:i]) for i in range(14, len(series))], columns=ALL_FEATURES+['time_index'])
+    X = pd.DataFrame([features_for(dates[i], values[:i], demand=not legacy)
+                      for i in range(14, len(series))])
     y = values[14:]
     cutoff = int(len(X)*0.8)
     if cutoff < 44 or len(X)-cutoff < 10:
         raise ValueError('Data training atau testing belum mencukupi.')
     candidates = candidates_for_history(14 + cutoff, legacy)
-    winner, alternate, experiment = tune(X, y, values, dates, cutoff, horizon, candidates)
+    # With a zero median, absolute loss can favour near-zero daily forecasts
+    # even when total demand is material. Keep the squared-loss candidates.
+    sparse = np.count_nonzero(values[:14+cutoff]) * 2 <= 14 + cutoff
+    if sparse and not legacy:
+        candidates = [c for c in candidates if c[0] != 'robust']
+    # Preserve the phase-one selection protocol for sparse products.
+    winner, alternate, experiment = tune(
+        X, y, values, dates, cutoff, horizon, candidates,
+        max_folds=2 if legacy or sparse else 3)
+
+    experiment['sparseHistory'] = bool(sparse)
     fitted = {i: fit_candidate(candidates[i], X, y, cutoff) for i in {0, winner, alternate}}
     model = fitted[winner]
     test_pred = np.maximum(0, model.predict(X.iloc[cutoff:][candidates[winner][1]]))
