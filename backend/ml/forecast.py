@@ -38,7 +38,7 @@ def demand_features(previous):
 
 def features_for(day, previous, *, demand=False):
     """Only use observations strictly before target day."""
-    arr = list(previous)
+    arr = previous if isinstance(previous, (list, np.ndarray)) else list(previous)
     if len(arr) < 14:
         raise ValueError('Minimal 14 hari sebelumnya diperlukan untuk membentuk fitur.')
     return {
@@ -87,10 +87,27 @@ def recursive_predictions(model, target_dates, observed, cap):
     """Forecast an entire block without reading actuals inside that block."""
     history = list(observed)
     predictions = []
-    columns = getattr(model, 'feature_names_in_', FEATURES)
+    columns = list(getattr(model, 'feature_names_in_', FEATURES))
+    trend = isinstance(model, TrendRegressor)
+    estimator = model.residual if trend else model
+    # Preserve the learned column order. Avoid allocating a DataFrame per day.
+    fast = isinstance(estimator, XGBRegressor)
+    if fast:
+        names = list(estimator.feature_names_in_)
+        row = np.empty((1, len(names)), dtype=np.float32)
     for date in target_dates:
-        row = pd.DataFrame([features_for(date, history, demand='lag28' in columns)], columns=columns)
-        value = min(max(0.0, float(model.predict(row)[0])), cap)
+        features = features_for(date, history, demand='lag28' in columns)
+        if fast:
+            base = 0.
+            if trend:
+                base = model.intercept + model.slope * features['time_index']
+                for name, offset in TREND_OFFSETS:
+                    features[name] -= base - offset * model.slope
+            row[0] = [features[name] for name in names]
+            raw = base + float(estimator.predict(row, validate_features=False)[0])
+        else:
+            raw = float(model.predict(pd.DataFrame([features], columns=columns))[0])
+        value = min(max(0.0, raw), cap)
         predictions.append(value)
         history.append(value)
     return np.asarray(predictions, dtype=float)
@@ -155,6 +172,9 @@ CANDIDATES = [
 ]
 
 
+TREND_OFFSETS = [('lag1',1), ('lag7',7), ('lag14',14), ('rolling7',4), ('rolling14',7.5)]
+
+
 class TrendRegressor:
     """Extrapolate a linear trend and use shallow trees to estimate daily deviations."""
     def __init__(self, params):
@@ -164,7 +184,7 @@ class TrendRegressor:
         t = frame['time_index'].to_numpy(dtype=float)
         base = self.intercept + self.slope*t
         features = frame.drop(columns=['time_index']).copy()
-        for name, offset in [('lag1',1), ('lag7',7), ('lag14',14), ('rolling7',4), ('rolling14',7.5)]:
+        for name, offset in TREND_OFFSETS:
             features[name] -= base - offset*self.slope
         return features, base
 
@@ -252,6 +272,8 @@ def train(payload, *, legacy=False):
         max_folds=2 if legacy or sparse else 3)
 
     experiment['sparseHistory'] = bool(sparse)
+    if not legacy:
+        experiment['modelVersion'] = 'salestra-f3'
     fitted = {i: fit_candidate(candidates[i], X, y, cutoff) for i in {0, winner, alternate}}
     model = fitted[winner]
     test_pred = np.maximum(0, model.predict(X.iloc[cutoff:][candidates[winner][1]]))
