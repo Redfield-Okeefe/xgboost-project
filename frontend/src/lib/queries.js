@@ -11,7 +11,7 @@ export const keys = {
   demo: ['demo'],
   sales: ['sales'],
   recent: ['sales', 'recent', 12],
-  reports: (filter, page) => ['sales', 'report', filter, page],
+  reports: (filter, page, size) => ['sales', 'report', filter, page, size],
   forecasts: ['forecast'],
   forecast: id => ['forecast', id],
   health: ['health']

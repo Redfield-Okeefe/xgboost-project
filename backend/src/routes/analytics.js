@@ -19,12 +19,13 @@ router.get('/summary', wrap(async (req, res) => {
   res.json({ products:inventory[0]?.products||0, lowStock:inventory[0]?.lowStock||0, stockUnits:inventory[0]?.stockUnits||0, revenue30d:last30[0]?.revenue||0, sold30d:last30[0]?.sold||0, recentSales:recentSales.map(publicSale) });
 }));
 router.get('/trend', wrap(async (req, res) => {
-  const days = [30,90,180].includes(Number(req.query.days)) ? Number(req.query.days) : 30;
-  const from = dateKey(new Date(Date.now()-(days-1)*86400000));
-  const today = dateKey(new Date());
+  const days = [30,90,180,365].includes(Number(req.query.days)) ? Number(req.query.days) : 30;
+  const now = Date.now();
+  const from = dateKey(new Date(now-(days-1)*86400000));
+  const today = dateKey(new Date(now));
   const rows = await DailySale.aggregate([{ $match: { owner: new mongoose.Types.ObjectId(req.userId), date: { $gte: from, $lte: today } } }, { $group: { _id: '$date', revenue: { $sum: '$revenue' }, units: { $sum: '$quantity' } } }, { $sort: { _id: 1 } }]);
   const map = new Map(rows.map(x=>[x._id,x]));
-  const full = Array.from({ length: days },(_,i)=>{ const date = dateKey(new Date(Date.now()-(days-1-i)*86400000)); const v=map.get(date); return { date, revenue: v?.revenue || 0, units: v?.units || 0 }; });
+  const full = Array.from({ length: days },(_,i)=>{ const date = dateKey(new Date(now-(days-1-i)*86400000)); const v=map.get(date); return { date, revenue: v?.revenue || 0, units: v?.units || 0 }; });
   res.json(full);
 }));
 router.get('/top-products', wrap(async (req, res) => {

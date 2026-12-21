@@ -172,6 +172,23 @@ test('replica set: auth, demo seed, stock consistency, isolation, actual XGBoost
  assert.equal((await Product.findById(sample._id)).stock,sample.stock);
  assert.equal((await DailySale.findById(before[0]._id)).quantity,before[0].quantity);
  assert.equal((await req('/demo/seed-90',{method:'POST',token:bt,body:{days:180}})).status,409);
+ // All supported page sizes retrieve only the requested slice with the same global count.
+ for(let size=10;size<=100;size+=10){
+  const first=await req('/sales/report?page=1&size='+size,{token:bt});
+  assert.equal(first.status,200);assert.equal(first.data.size,size);assert.equal(first.data.items.length,size);
+  assert.equal(first.data.summary.count,902);assert.equal(first.data.pages,Math.ceil(902/size));
+ }
+ const last=await req('/sales/report?page=10&size=100',{token:bt});
+ assert.equal(last.status,200);assert.equal(last.data.items.length,2);assert.equal(last.data.summary.count,902);
+ assert.equal((await req('/sales/report?size=101',{token:bt})).status,400);
+ // The annual chart includes the first requested date and excludes the preceding date.
+ await DailySale.create([{owner:b.data.user.id,product:p1.data._id,date:dateAt(364),quantity:1,revenue:17000},{owner:b.data.user.id,product:p1.data._id,date:dateAt(365),quantity:1,revenue:17000}]);
+ const annual=await req('/analytics/trend?days=365',{token:bt});
+ assert.equal(annual.status,200);assert.equal(annual.data.length,365);
+ assert.equal(annual.data[0].date,dateAt(364));assert.equal(annual.data[0].revenue,17000);
+ assert.equal(annual.data.at(-1).date,dateAt(0));
+ assert.equal(annual.data.some(row=>row.date===dateAt(365)),false);
+
 
 
 });

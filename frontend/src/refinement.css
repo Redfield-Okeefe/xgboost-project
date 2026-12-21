@@ -63,7 +63,9 @@ input[type=file]::file-selector-button{font:inherit;font-weight:600;border:0;bor
 input[type=file]::file-selector-button:hover{background:var(--control-hover)}
 .readonly-input{min-height:44px;border:1px solid var(--line);border-radius:7px}
 .register-form .input-password input,.auth-card .input-password input{padding-right:52px!important}
-.desktop-sidebar-toggle,.theme-toggle { border:1px solid var(--line);color:var(--muted);background:var(--surface); flex-shrink:0; }
+.theme-toggle { border:1px solid var(--line);color:var(--muted);background:var(--surface); flex-shrink:0; }
+.desktop-sidebar-toggle.icon-btn {border:0;background:transparent;color:var(--muted);box-shadow:none;flex-shrink:0}
+.desktop-sidebar-toggle.icon-btn:hover {background:var(--control-hover);color:var(--ink)}
 .desktop-sidebar-toggle {display:none}
 .theme-toggle {min-width:40px;min-height:40px}
 .product-demo-label{display:block;font-size:11px;font-weight:500;color:var(--muted);margin-top:3px}
@@ -173,3 +175,33 @@ input[type=file]::file-selector-button:hover{background:var(--control-hover)}
 .feature-track{height:5px;background:var(--line);border-radius:3px;overflow:hidden}
 .feature-track>div{height:100%;background:var(--brand);border-radius:3px}
 @media(max-width: 600px){.inventory-facts{grid-template-columns:1fr;gap:0}.inventory-facts>div{border-bottom:1px solid var(--line)}.inventory-facts dd{font-size:20px}.forecast-facts>div{flex-wrap:wrap}.forecast-facts dd{text-align:left}}
+
+/* Compact report pagination and responsive trend controls. */
+.report-pagination{align-items:center;flex-wrap:wrap;gap:14px;padding:16px 20px}
+.report-pagination-info{display:flex;align-items:center;flex-wrap:wrap;gap:10px 18px;min-width:0}
+.report-pagination-info>div:first-child{font-variant-numeric:tabular-nums}
+.report-page-size{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.report-page-size .control-trigger{width:84px;min-width:84px;min-height:40px;padding:8px 10px}
+.report-page-nav{display:flex;align-items:center;justify-content:center;gap:4px;max-width:100%;margin-left:auto}
+.report-page-numbers{display:flex;align-items:center;justify-content:center;gap:4px;flex-wrap:wrap}
+.report-page-nav button{display:inline-flex;align-items:center;justify-content:center;min-width:38px;min-height:40px;padding:6px 9px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--muted);font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.report-page-nav .report-page-arrow{border-color:var(--line)}
+.report-page-nav button:hover:not(:disabled){background:var(--control-hover);color:var(--ink)}
+.report-page-nav button[aria-current=page]{background:var(--brand);color:var(--on-brand);border-color:var(--brand)}
+.report-page-nav button[aria-current=page]:hover:not(:disabled){background:var(--brand);color:var(--on-brand)}
+.report-page-nav button:disabled{opacity:.45;cursor:not-allowed}
+.report-page-numbers>span{min-width:12px;text-align:center}
+.report-row-number{font-variant-numeric:tabular-nums;color:var(--muted)}
+.report-page-table[aria-busy=true]{opacity:.65}
+.trend-period{max-width:100%;flex-wrap:wrap}
+.trend-period button{white-space:nowrap}
+@media(max-width:600px){
+ .report-pagination{padding:12px 14px}
+ .report-pagination-info{width:100%}
+ .report-page-nav{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;margin-left:0}
+ .report-page-numbers{grid-column:1/-1;grid-row:1}
+ .report-page-arrow{grid-row:2}
+ .report-page-nav button{min-height:44px}
+ .trend-period{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%}
+ .trend-period button{padding:6px 4px;min-width:0;font-size:11px}
+}

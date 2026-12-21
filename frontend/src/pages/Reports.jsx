@@ -1,8 +1,9 @@
-import React,{useState} from 'react';
+import React,{useEffect,useState} from 'react';
 import {Download,Search} from 'lucide-react';
 import {api,errorMessage,money,int,shortDate} from '../lib/api';
 import {SectionHead,Empty,Loading,Notice,FieldError} from '../components/UI';
 import HistoryImport from '../components/HistoryImport';
+import {ReportPagination} from '../components/ReportPagination';
 import {useForm,Controller,useWatch} from 'react-hook-form';
 import {zodResolver} from '@hookform/resolvers/zod';
 import {reportSchema} from '../lib/reportSchema';
@@ -12,9 +13,12 @@ import {dateRangeError} from '../lib/validation';
 import {useApiQuery,keys} from '../lib/queries';
 const initial={q:'',from:'',to:'',source:'all'};
 export default function Reports(){
- const [tab,setTab]=useState('invoice'),[filter,setFilter]=useState(initial),[page,setPage]=useState(1),[notice,setNotice]=useState(null),[exporting,setExporting]=useState(false);
- const reportQuery=useApiQuery(keys.reports(filter,page),'/sales/report',{...filter,page,size:20},{enabled:tab==='invoice'});
- const data=reportQuery.data,loading=reportQuery.isPending;
+ const [tab,setTab]=useState('invoice'),[filter,setFilter]=useState(initial),[page,setPage]=useState(1),[size,setSize]=useState(20),[notice,setNotice]=useState(null),[exporting,setExporting]=useState(false);
+ const reportQuery=useApiQuery(keys.reports(filter,page,size),'/sales/report',{...filter,page,size},{enabled:tab==='invoice',
+  placeholderData:(previous,query)=>JSON.stringify(query?.queryKey[2])===JSON.stringify(filter)?previous:undefined});
+ const data=reportQuery.data,loading=reportQuery.isPending,changingPage=reportQuery.isPlaceholderData;
+ useEffect(()=>{if(data&&!changingPage&&page>data.pages)setPage(data.pages)},[data,changingPage,page]);
+ const offset=((data?.page??page)-1)*(data?.size??size);
  const {register,control,handleSubmit,reset,formState:{errors}}=useForm({defaultValues:initial,resolver:zodResolver(reportSchema)});
  const [from,to]=useWatch({control,name:['from','to']});
  const rangeError=dateRangeError(from,to);
@@ -33,6 +37,6 @@ export default function Reports(){
  <button className="btn btn-primary" disabled={!!rangeError} type="submit">Terapkan</button><button className="btn btn-outline" type="button" onClick={()=>{reset(initial);setFilter({...initial});setPage(1);setNotice(null)}}>Reset</button></form></section>
  {loading?<Loading/>:!data?<section className="panel retry-panel"><p>Laporan belum tersedia.</p><button className="btn btn-outline" onClick={()=>reportQuery.refetch()}>Coba lagi</button></section>:<>
  <div className="stat-grid reports-stats">{[['Pendapatan',money(data.summary.revenue)],['Transaksi',int(data.summary.count)],['Unit terjual',int(data.summary.units)]].map(([label,value])=><div className="stat-card" key={label}><div className="stat-top"><span>{label}</span></div><div className="stat-value">{value}</div><div className="stat-detail">Seluruh invoice sesuai filter</div></div>)}</div>
- <section className="panel"><div className="panel-head"><h2>Riwayat transaksi</h2></div><div className="table-scroll"><table className="data-table responsive-table"><thead><tr>{['Invoice','Tanggal','Produk','Unit','Harga satuan','Total','Sumber'].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{data.items.length?data.items.map(s=><tr key={s._id}><td data-label="Invoice" className="mono tiny invoice-cell" title={s.legacyInvoice?'Invoice lama: '+s.legacyInvoice:s.invoice}>{s.invoice}</td><td data-label="Tanggal">{shortDate(s.soldAt)}</td><td data-label="Produk" className="row-strong">{s.productName}</td><td data-label="Unit">{int(s.quantity)}</td><td data-label="Harga satuan">{money(s.unitPrice)}</td><td data-label="Total" className="row-strong">{money(s.total)}</td><td data-label="Sumber"><span className={'tag '+(s.isDemo?'warning':'success')}>{s.isDemo?'Simulasi':'Aktual'}</span></td></tr>):<tr><td colSpan={7}><Empty title="Tidak ada transaksi"/></td></tr>}</tbody></table></div><div className="table-footer pagination"><span>Halaman {page} dari {data.pages} · {int(data.summary.count)} transaksi</span><div><button className="btn btn-outline" disabled={page<=1} onClick={()=>setPage(p=>p-1)}>Sebelumnya</button><button className="btn btn-outline" disabled={page>=data.pages} onClick={()=>setPage(p=>p+1)}>Berikutnya</button></div></div></section></>}
+ <section className="panel"><div className="panel-head"><h2>Riwayat transaksi</h2></div><div className="table-scroll report-page-table" aria-busy={changingPage}><table className="data-table responsive-table"><thead><tr>{['No.','Invoice','Tanggal','Produk','Unit','Harga satuan','Total','Sumber'].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{data.items.length?data.items.map((s,i)=><tr key={s._id}><td data-label="No." className="report-row-number">{int(offset+i+1)}</td><td data-label="Invoice" className="mono tiny invoice-cell" title={s.legacyInvoice?'Invoice lama: '+s.legacyInvoice:s.invoice}>{s.invoice}</td><td data-label="Tanggal">{shortDate(s.soldAt)}</td><td data-label="Produk" className="row-strong">{s.productName}</td><td data-label="Unit">{int(s.quantity)}</td><td data-label="Harga satuan">{money(s.unitPrice)}</td><td data-label="Total" className="row-strong">{money(s.total)}</td><td data-label="Sumber"><span className={'tag '+(s.isDemo?'warning':'success')}>{s.isDemo?'Simulasi':'Aktual'}</span></td></tr>):<tr><td colSpan={8}><Empty title="Tidak ada transaksi"/></td></tr>}</tbody></table></div><ReportPagination data={data} page={page} size={size} loading={changingPage} onPage={setPage} onSize={next=>{setPage(1);setSize(next)}}/></section></>}
  <div className="report-note">Total di halaman ini hanya mencakup invoice, bukan histori harian impor. Ekspor mengikuti filter yang telah diterapkan (maksimal 10.000 invoice).</div></>}</div></>
 }
