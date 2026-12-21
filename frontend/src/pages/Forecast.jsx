@@ -13,11 +13,12 @@ const metric=(value,suffix='')=>value==null||!Number.isFinite(Number(value))?'�
 
 export default function Forecast(){
  const client=useQueryClient(), productQuery=useProducts(), products=productQuery.data??EMPTY_LIST;
- const simulationQuery=useApiQuery(['forecast','research-catalog'],'/forecast/simulation');
- const catalog=simulationQuery.data;
+ const demo=useApiQuery(keys.demo,'/demo/status');
+ const simulationQuery=useApiQuery(['forecast','research-catalog'],'/forecast/simulation',undefined,{enabled:demo.data?.enabled===true});
+ const catalog=demo.data?.enabled?simulationQuery.data:undefined;
  const [mode,setMode]=useState('workspace'),[pid,setPid]=useState(''),[sku,setSku]=useState(''),[horizon,setHorizon]=useState(7);
  const [simulationResult,setSimulationResult]=useState(null),[notice,setNotice]=useState(null),[training,setTraining]=useState(false);
- const simulated=mode==='simulation', trainLock=useRef(false);
+ const simulated=mode==='simulation'&&!!catalog?.enabled, trainLock=useRef(false);
  const selected=simulated?catalog?.products?.find(p=>p.sku===sku):products.find(p=>p._id===pid);
  const latest=useApiQuery(keys.forecast(pid),'/forecast/latest',{productId:pid},{enabled:!!pid&&!simulated});
  const result=simulated?simulationResult:latest.data,backtest=result?.metrics?.horizonBacktest;
@@ -33,7 +34,7 @@ export default function Forecast(){
    const {data}=await api.post(simulated?'/forecast/train-simulation':'/forecast/train',simulated?{sku,horizon}:{productId:pid,horizon});
    if(simulated)setSimulationResult(data);
    else{await client.cancelQueries({queryKey:keys.forecast(pid)});client.setQueryData(keys.forecast(pid),data);}
-   setNotice({type:'success',message:'Prediksi dan evaluasi model selesai.'});
+   setNotice({type:'success',message:'XGBoost Regressor berhasil dilatih dan hasil evaluasi telah dihitung.'});
   }catch(e){setNotice({type:'error',message:errorMessage(e)})}
   finally{trainLock.current=false;setTraining(false)}
  }
@@ -49,7 +50,7 @@ export default function Forecast(){
   <SectionHead title="Prediksi penjualan" subtitle="Estimasi penjualan dan kebutuhan stok per produk."/>
   {notice?<Notice type={notice.type} onClose={()=>setNotice(null)}>{notice.message}</Notice>:(simulated?simulationQuery.error:productQuery.error||latest.error)&&<Notice type="error">{errorMessage(simulated?simulationQuery.error:productQuery.error||latest.error)}</Notice>}
   <section className="panel predict-controls phase5-controls">
-   <div className="panel-head"><div><h2>Jalankan prediksi</h2><p>Minimal 90 hari histori lengkap sebelum hari ini untuk data workspace.</p></div>{catalog?.enabled&&<div className="forecast-switch" role="group" aria-label="Sumber data">
+   <div className="panel-head"><div><h2>Jalankan model</h2><p>Minimal 90 hari histori lengkap sebelum hari ini untuk data workspace.</p></div>{catalog?.enabled&&<div className="forecast-switch" role="group" aria-label="Sumber data">
     <button type="button" aria-pressed={!simulated} disabled={training} onClick={()=>switchMode('workspace')}>Workspace</button>
     <button type="button" aria-pressed={simulated} disabled={training} onClick={()=>switchMode('simulation')}>Simulasi penelitian</button>
    </div>}</div>
@@ -68,7 +69,7 @@ export default function Forecast(){
     <div className="metric-card"><span>Estimasi total penjualan</span><strong>{metric(total,' unit')}</strong><small>Selama {result.horizon} hari</small></div>
     <div className="metric-card"><span>Perubahan rata-rata</span><strong>{change==null?'—':(change>0?'+':'')+metric(change,'%')}</strong><small>Terhadap {previous.length} hari historis terakhir</small></div>
     <div className="metric-card"><span>MAE horizon {result.horizon} hari</span><strong>{metric(backtest?.xgboost?.mae,' unit')}</strong><small>{comparison==null?'Evaluasi belum tersedia':comparison>0?'Lebih rendah dari baseline':comparison<0?'Lebih tinggi dari baseline':'Setara dengan baseline'}</small></div>
-    <div className="metric-card"><span>Histori lengkap</span><strong>{int(result.trainedRows)} hari</strong><small>Hingga {shortDate(result.lastDataDate)}</small></div>
+    <div className="metric-card"><span>MAE satu langkah</span><strong>{result.metrics?.mae==null?'—':Number(result.metrics.mae).toFixed(2)}</strong><small>Unit per hari · {int(result.metrics?.testCount)} observasi uji</small></div>
    </div>
    <section className="panel forecast-chart-panel"><div className="panel-head"><div><h2>Historis dan prediksi</h2><p>Estimasi volume penjualan harian</p></div><div className="chart-legend"><span><i style={{background:'#5E79C9'}}/>Historis</span><span><i style={{background:'var(--brand)'}}/>Prediksi</span></div></div>
     <div className="chart-area"><ResponsiveContainer width="100%" height={285}><LineChart data={chart} margin={{top:15,right:14,left:-12,bottom:0}}><CartesianGrid stroke="var(--chart-grid)" vertical={false} strokeDasharray="3 4"/><XAxis dataKey="date" tickFormatter={v=>v.slice(5)} minTickGap={22} tick={{fill:'var(--muted)',fontSize:11}} axisLine={false} tickLine={false}/><YAxis tick={{fill:'var(--muted)',fontSize:11}} axisLine={false} tickLine={false}/><Tooltip labelFormatter={shortDate} formatter={(v,name)=>[metric(v,' unit'),name==='actual'?'Historis':'Prediksi']} contentStyle={{borderRadius:8,border:'1px solid var(--line)',background:'var(--surface)',color:'var(--ink)'}}/><Line isAnimationActive={false} dataKey="actual" name="actual" stroke="#5E79C9" strokeWidth={2.5} dot={false}/><Line isAnimationActive={false} dataKey="forecast" name="forecast" stroke="var(--brand)" strokeWidth={2.5} strokeDasharray="6 4" dot={{r:2.5}}/></LineChart></ResponsiveContainer></div>

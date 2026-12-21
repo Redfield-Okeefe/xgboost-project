@@ -1,6 +1,8 @@
 """Train a *real* XGBRegressor, evaluate chronologically, and make recursive forecasts.
 
 Protocol: one JSON object on stdin, one JSON object on stdout. Errors use stderr.
+Output metrics.explanation.days carries exact TreeSHAP values for the final recursive forecast.
+For trend models, add trendBase separately. Apply adjustment before rounding to one decimal.
 Input: {"rows":[{"date":"YYYY-MM-DD","quantity":12},...],"horizon":7}
 No external network needed. The model is fitted on incoming user-scoped data.
 """
