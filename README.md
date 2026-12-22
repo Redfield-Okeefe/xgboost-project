@@ -5,7 +5,9 @@ Sistem informasi penjualan berbasis web untuk prediksi penjualan UMKM menggunaka
 [![Backend integration](https://github.com/Redfield-Okeefe/xgboost-project/actions/workflows/backend-ci.yml/badge.svg?branch=main)](https://github.com/Redfield-Okeefe/xgboost-project/actions/workflows/backend-ci.yml)
 [![XGBoost testing lab](https://github.com/Redfield-Okeefe/xgboost-project/actions/workflows/testing-lab.yml/badge.svg?branch=main)](https://github.com/Redfield-Okeefe/xgboost-project/actions/workflows/testing-lab.yml)
 
-**Status pengembangan:** prediksi Fase 5 penelitian, interpretasi TreeSHAP, audit ulang validasi, dan penyempurnaan workspace React. Frontend, API, dan Python dijalankan lokal; MongoDB Atlas digunakan untuk penyimpanan. Deployment cloud bukan fokus saat ini.
+**Status pengembangan:** prediksi Fase 5 penelitian, interpretasi TreeSHAP, audit ulang validasi, dan penyempurnaan workspace React. Frontend tersedia di Cloudflare, backend Express/Python di Uppcoder, dan MongoDB Atlas `salestra_dev` digunakan bersama untuk lokal dan cloud. Pengembangan lokal tetap didukung.
+
+**Deployment:** [Buka Salestra](https://xgboost-project.salestra.workers.dev/) · [API health](https://xgboost-project.salestra.workers.dev/api/health) · [Panduan cloud](docs/cloud-deployment.md). Frontend dideploy otomatis dari branch `main`; pembaruan backend Uppcoder terpisah.
 
 > Dataset demonstrasi bersifat sintetis. Hasil penelitian tidak diklaim sebagai akurasi pada UMKM nyata atau jaminan penjualan di masa depan.
 
