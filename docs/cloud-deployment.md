@@ -27,8 +27,12 @@ Remove-Item Env:VITE_API_URL, Env:VITE_PAGES_BUILD
 
 Check /api/health on the Salestra public Worker. Expect database connected and python ready. Unauthenticated protected routes must remain unauthorized. Test login and a prediction using your own Salestra account. Direct browser requests to the separate Uppcoder origin are not required by the cloud build. Do not put MongoDB credentials or JWT secrets in the frontend or Git.
 
-## Public Salestra hostname
+## Automatic deployment
 
-Use https://salestra.pages.dev/ as the public address. Cloudflare Pages project `salestra` is a thin service-binding entrypoint to Worker `xgboost-project` (production). All paths are forwarded, including static assets and /api; it does not redirect browsers to the Worker hostname or duplicate the frontend build.
+Cloudflare Workers Builds is connected to `Redfield-Okeefe/xgboost-project` and deploys pushes to `main`. The build command is:
 
-The Pages project production branch is `deploy/uppcoder`. Its production and preview service binding is `SALESTRA` -> `xgboost-project` (production), with fail-open disabled. The advanced-mode script is `cloudflare/pages-alias/_worker.js`; route configuration includes `/*` and excludes nothing. It was deployed via the Cloudflare Pages direct upload API (empty static manifest). Ordinary updates only require deploying the existing Salestra Worker; the Pages address automatically uses that Worker. Keep the account-wide workers.dev subdomain and BNR resources unchanged.
+```bash
+npm --prefix frontend install --no-audit --no-fund && node --test cloudflare/salestra-api.test.mjs && VITE_API_URL=/api VITE_PAGES_BUILD=false npm --prefix frontend run build -- --base /
+```
+
+Deploy command: `npx wrangler deploy`. Root directory: `/`. The public Worker address remains https://xgboost-project.bnr-futsal.workers.dev/ until an independent custom domain is configured. The temporary Pages project was removed. The account-wide subdomain must not be changed because BNR Academy uses it. Uppcoder backend deployment is separate from Workers Builds.
