@@ -103,13 +103,17 @@ elif [[ ! -e "$START" ]]; then
   mv "$TMP" "$START"
 fi
 printf '%s\n' "Startup configured. Restarting only the Express framework."
-supervisorctl restart framework || supervisorctl start framework || true
+if ! supervisorctl restart framework; then
+  fail "Startup configured, but Supervisor restart failed. Run 'supervisorctl restart framework' directly in the interactive Uppcoder terminal, then verify /api/health returns database: connected and python: ready."
+fi
 for i in {1..20}; do
-  if curl -fsS --max-time 3 http://127.0.0.1:8000/api/health; then
-    printf '\nSalestra health endpoint responded successfully. Check the JSON above.\n'
+  if HEALTH=$(curl -fsS --max-time 3 http://127.0.0.1:8000/api/health 2>/dev/null) &&
+    printf '%s' "$HEALTH" | pixi run -e web-express node -e 'try { const h=JSON.parse(require("node:fs").readFileSync(0,"utf8")); process.exit(h.ok === true && h.database === "connected" && h.python === "ready" && typeof h.version === "string" && h.version.length > 0 ? 0 : 1); } catch { process.exit(1); }'; then
+    printf '%s\n' "$HEALTH"
+    printf '%s\n' "Salestra database and Python health verified."
     exit 0
   fi
   sleep 3
 done
 supervisorctl status framework || true
-fail "Health check not ready. Inspect supervisorctl tail framework stderr (redact secrets)."
+fail "Salestra health check not ready (HTTP status alone is insufficient). Inspect supervisorctl tail framework stderr (redact secrets)."
