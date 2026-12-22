@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from './salestra-api.mjs';
-const root='https://xgboost-project.bnr-futsal.workers.dev';
+const root='https://xgboost-project.salestra.workers.dev';
 const env={ASSETS:{fetch:async()=>new Response('asset')}};
 test('asset fallback',async()=>assert.equal(await (await worker.fetch(new Request(root+'/laporan'),env)).text(),'asset'));
 test('cross origin blocked before upstream',async()=>assert.equal((await worker.fetch(new Request(root+'/api/health',{headers:{Origin:'https://other.example'}}),env)).status,403));
