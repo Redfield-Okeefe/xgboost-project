@@ -80,3 +80,35 @@ test('dashboard failure can be retried and offline warning recovers',async({page
   await context.setOffline(false);
   await expect(warning).toHaveCount(0);
 });
+
+test('warning has no divider, counts down and closes immediately at expiry',async({page},testInfo)=>{
+  await page.clock.install();
+  await mockApi(page,{'/auth/login':route=>respond(route,401,{message:'Email atau password salah.'})});
+  await page.goto('/login');
+  await fillLogin(page);
+  await page.getByRole('button',{name:'Masuk ke dashboard'}).click();
+  const warning=page.getByRole('alertdialog');
+  const timer=warning.locator('.warning-countdown');
+  await expect(timer).toHaveText('(10s)');
+  await expect(warning.locator('.modal-actions')).toHaveCSS('border-top-width','0px');
+  await expect(warning.locator('h2')).toBeVisible();
+  await expect(warning.getByRole('button',{name:'Mengerti'})).toBeFocused();
+  await page.mouse.move(1,1);
+  await page.clock.runFor(1100);
+  await expect(timer).toHaveText('(9s)');
+  if(!testInfo.project.use.hasTouch){
+    await warning.locator('.warning-dialog-message').hover();
+    await page.clock.runFor(3000);
+    await expect(timer).toHaveText('(9s)');
+    await page.mouse.move(1,1);
+  }
+  await page.clock.runFor(9000);
+  await expect(warning).toHaveCount(0);
+  await expect(page.getByLabel('Alamat email')).toHaveValue(account.email);
+  await page.getByRole('button',{name:'Masuk ke dashboard'}).click();
+  await expect(timer).toHaveText('(10s)');
+  await warning.getByRole('button',{name:'Tutup',exact:true}).click();
+  await expect(warning).toHaveCount(0);
+  await page.clock.runFor(12000);
+  await expect(warning).toHaveCount(0);
+});
