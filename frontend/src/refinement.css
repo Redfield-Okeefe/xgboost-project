@@ -205,3 +205,12 @@ input[type=file]::file-selector-button:hover{background:var(--control-hover)}
  .trend-period{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%}
  .trend-period button{padding:6px 4px;min-width:0;font-size:11px}
 }
+
+/* Accessible, theme-aware warnings for authentication and dashboard failures. */
+.warning-dialog{width:min(440px,calc(100vw - 24px))}
+.warning-dialog .modal-top{margin-bottom:18px}
+.warning-dialog-body{display:flex;align-items:flex-start;gap:14px;padding:0 0 6px}
+.warning-dialog-icon{display:grid;place-items:center;width:46px;height:46px;flex:0 0 46px;border-radius:10px;background:var(--danger-bg);color:var(--danger)}
+.warning-dialog-body p{margin:0;color:var(--ink);overflow-wrap:anywhere;line-height:1.6}
+.warning-dialog .modal-actions{justify-content:flex-end}
+.warning-dialog .modal-actions .btn{min-width:110px}
