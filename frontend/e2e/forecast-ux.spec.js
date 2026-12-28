@@ -17,6 +17,7 @@ test('saved forecast, clear horizon, daily pagination and technical details',asy
   if(path==='/api/forecast/train'){trained=route.request().postDataJSON();return route.fulfill({json:{...oldResult,horizon:trained.horizon,predictions:Array.from({length:trained.horizon},(_,i)=>({date:iso(today,i),quantity:2.4})),metrics:{...oldResult.metrics,experiment:{modelVersion:'salestra-xgb-single-v1'}}},headers});}
   return route.fulfill({json:routes[path]??null,headers});
  });
+ await page.emulateMedia({reducedMotion:'no-preference'});
  await page.goto('/prediksi');
  await expect(page.getByLabel('Periode prediksi')).toContainText('30 hari');
  await expect(page.getByText('Versi sebelumnya',{exact:true}).first()).toBeVisible();
@@ -24,16 +25,23 @@ test('saved forecast, clear horizon, daily pagination and technical details',asy
  await expect(page.getByRole('heading',{name:'Tren penjualan'})).toBeVisible();
  await expect(page.getByRole('heading',{name:'Evaluasi prediksi 30 hari'})).toHaveCount(0);
  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
- await page.screenshot({path:info.outputPath('summary.png'),fullPage:true});
+ await page.screenshot({path:info.outputPath('summary.png'),fullPage:true,animations:'disabled'});
  await page.getByLabel('Periode prediksi').click();
  await page.getByRole('option',{name:'7 hari ke depan'}).click();
  await expect(page.getByText(/Menampilkan 30 hari, bukan 7 hari/)).toBeVisible();
  await page.getByRole('button',{name:'Prediksi harian',exact:true}).click();
  await expect(page.locator('.forecast-daily tbody tr')).toHaveCount(7);
+ await expect(page.locator('.forecast-views')).toHaveAttribute('data-view','daily');
+ expect(await page.locator('.forecast-views').evaluate(el=>getComputedStyle(el,'::before').transitionDuration)).not.toBe('0s');
+ expect(await page.locator('.forecast-daily tbody tr').first().evaluate(el=>getComputedStyle(el).animationName)).toBe('forecast-row-enter');
+ await page.emulateMedia({reducedMotion:'reduce'});
+ expect(await page.locator('.forecast-daily tbody tr').first().evaluate(el=>getComputedStyle(el).animationName)).toBe('none');
+ expect(await page.locator('.forecast-views').evaluate(el=>getComputedStyle(el,'::before').content)).toBe('none');
+ await page.emulateMedia({reducedMotion:'no-preference'});
  await expect(page.getByText('1–7 dari 30 hari')).toBeVisible();
  await page.getByRole('button',{name:'Halaman berikutnya'}).click();
  await expect(page.getByText('8–14 dari 30 hari')).toBeVisible();
- await page.screenshot({path:info.outputPath('daily.png'),fullPage:true});
+ await page.screenshot({path:info.outputPath('daily.png'),fullPage:true,animations:'disabled'});
  await page.getByRole('button',{name:'Evaluasi model',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Evaluasi prediksi 30 hari'})).toBeVisible();
  await expect(page.getByText('Belum dapat dievaluasi')).toBeVisible();
@@ -41,7 +49,7 @@ test('saved forecast, clear horizon, daily pagination and technical details',asy
  await page.getByText('Arti metrik pengujian',{exact:true}).click();
  await expect(page.getByText(/bukan persentase akurasi/)).toBeVisible();
  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
- await page.screenshot({path:info.outputPath('evaluation.png'),fullPage:true});
+ await page.screenshot({path:info.outputPath('evaluation.png'),fullPage:true,animations:'disabled'});
  await page.getByRole('button',{name:'Perbarui prediksi'}).click();
  await expect(page.getByRole('heading',{name:'Tren penjualan'})).toBeVisible();
  await expect(page.getByText('Versi sebelumnya',{exact:true})).toHaveCount(0);

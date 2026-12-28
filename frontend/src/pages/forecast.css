@@ -102,3 +102,51 @@
 @media(max-width:360px){.forecast-views button{flex-direction:column;gap:4px}.forecast-summary .metric-card{padding:12px}.forecast-summary .metric-card strong{font-size:20px}.forecast-summary .estimate-main strong{font-size:28px}.forecast-status .btn{margin-left:0;width:100%}}
 .forecast-chart-tooltip{padding:10px 14px;display:grid;gap:4px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:12px}
 .forecast-chart-tooltip span{color:var(--muted)}
+
+/* Subtle forecast motion. Final numbers and plot geometry are never animated. */
+@keyframes forecast-enter {
+  from { opacity:0; transform:translateY(7px) }
+  to { opacity:1; transform:translateY(0) }
+}
+@keyframes forecast-row-enter {
+  from { opacity:0; transform:translateX(4px) }
+  to { opacity:1; transform:translateX(0) }
+}
+@keyframes forecast-bar-enter {
+  from { transform:scaleX(0) }
+  to { transform:scaleX(1) }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .phase5-controls,.forecast-results { animation:forecast-enter 210ms cubic-bezier(.2,.75,.25,1) both }
+  .forecast-status,.forecast-view-content,.forecast-daily { animation:forecast-enter 220ms cubic-bezier(.2,.75,.25,1) both }
+  .forecast-summary .metric-card { animation:forecast-enter 220ms cubic-bezier(.2,.75,.25,1) both }
+  .forecast-summary .metric-card:nth-child(2) { animation-delay:35ms }
+  .forecast-summary .metric-card:nth-child(3) { animation-delay:70ms }
+  .forecast-chart-panel .chart-area { animation:forecast-enter 280ms cubic-bezier(.2,.75,.25,1) both }
+  .forecast-view-content>.panel:not(.forecast-chart-panel) { animation:forecast-enter 220ms cubic-bezier(.2,.75,.25,1) both }
+  .forecast-views { position:relative; isolation:isolate }
+  .forecast-views::before {
+    content:""; position:absolute; inset:6px auto 6px 6px;
+    width:calc((100% - 24px)/3); border-radius:8px; background:var(--brand);
+    pointer-events:none; z-index:-1;
+    transition:transform 230ms cubic-bezier(.25,.8,.25,1)
+  }
+  .forecast-views[data-view="daily"]::before { transform:translateX(calc(100% + 6px)) }
+  .forecast-views[data-view="evaluation"]::before { transform:translateX(calc(200% + 12px)) }
+  .forecast-views button { position:relative; transition:color 160ms,border-color 160ms,transform 120ms }
+  .forecast-views button[aria-pressed=true] { background:transparent }
+  .forecast-views button:active,.phase5-controls .btn:not(:disabled):active,
+  .forecast-results .btn:not(:disabled):active { transform:scale(.985) }
+  .phase5-controls .btn,.forecast-results .btn { transition:background-color 160ms,color 160ms,border-color 160ms,transform 120ms }
+  .forecast-daily tbody tr { animation:forecast-row-enter 170ms ease-out both }
+  .forecast-daily tbody tr:nth-child(2n) { animation-delay:25ms }
+  .forecast-results .feature-track>div,.forecast-results .shap-track i {
+    transform-origin:left center; animation:forecast-bar-enter 300ms cubic-bezier(.2,.75,.25,1) both;
+    transition:width 220ms ease-out
+  }
+  .forecast-help[open]>:not(summary) { animation:forecast-enter 160ms ease-out both }
+}
+@media (prefers-reduced-motion:reduce) {
+  .phase5-controls,.forecast-results,.forecast-results *,.forecast-results *::before,
+  .forecast-results *::after { animation:none!important; transition:none!important }
+}
