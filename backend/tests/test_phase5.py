@@ -3,30 +3,28 @@ import unittest
 from pathlib import Path
 import numpy as np
 import pandas as pd
-from backend.ml.forecast import (candidates_for_history, features_for, fit_candidate,
+from backend.ml.forecast import (model_features, features_for, fit_model, MODEL_VERSION,
                                  recursive_predictions, train)
 
 DATA = json.loads((Path(__file__).parents[1]/'src'/'services'/'research-simulation.json').read_text())
 DATES = pd.date_range(DATA['from'], periods=DATA['days'])
 
 class Phase5Tests(unittest.TestCase):
-    def test_shap_all_candidates_and_clipping(self):
+    def test_shap_fixed_model_and_clipping(self):
         values = np.asarray(DATA['products'][-1]['quantity'], dtype=float)
         frame = pd.DataFrame([features_for(DATES[i],values[:i],demand=True) for i in range(14,100)])
-        for candidate in candidates_for_history(100):
-            with self.subTest(candidate=candidate[0]):
-                model = fit_candidate(candidate,frame,values[14:100],86)
-                for cap in (500, .25):
-                    explanation = {}
-                    predicted = recursive_predictions(model, DATES[100:107], values[:100], cap, explanation=explanation)
-                    old = recursive_predictions(model, DATES[100:107], values[:100], cap)
-                    np.testing.assert_array_equal(predicted,old)
-                    for value, row in zip(predicted, explanation['days']):
-                        raw = row['bias']+row['trendBase']+sum(f['contribution'] for f in row['features'])
-                        self.assertAlmostEqual(raw,row['raw'],delta=1e-4)
-                        self.assertAlmostEqual(row['raw']+row['adjustment'],value,places=6)
-                        self.assertEqual(row['prediction'], round(float(value),1))
-                        self.assertEqual(len(row['features']),len(model.get_booster().feature_names))
+        model = fit_model(frame, values[14:100], 86, model_features(100))
+        for cap in (500, .25):
+            explanation = {}
+            predicted = recursive_predictions(model, DATES[100:107], values[:100], cap, explanation=explanation)
+            old = recursive_predictions(model, DATES[100:107], values[:100], cap)
+            np.testing.assert_array_equal(predicted,old)
+            for value, row in zip(predicted, explanation['days']):
+                raw = row['bias']+row['trendBase']+sum(f['contribution'] for f in row['features'])
+                self.assertAlmostEqual(raw,row['raw'],delta=1e-4)
+                self.assertAlmostEqual(row['raw']+row['adjustment'],value,places=6)
+                self.assertEqual(row['prediction'], round(float(value),1))
+                self.assertEqual(len(row['features']),len(model.get_booster().feature_names))
     def test_dataset_complete(self):
         self.assertEqual(len(DATA['products']),18)
         self.assertEqual(len({p['sku'] for p in DATA['products']}),18)
@@ -41,7 +39,7 @@ class Phase5Tests(unittest.TestCase):
                  for d,v in zip(DATES,p['quantity'])],'horizon':horizon})
             json.dumps(result,allow_nan=False)
             self.assertEqual(len(result['metrics']['explanation']['days']),horizon)
-            self.assertEqual(result['metrics']['experiment']['modelVersion'],'salestra-f5')
+            self.assertEqual(result['metrics']['experiment']['modelVersion'],MODEL_VERSION)
             self.assertTrue(result['metrics']['horizonBacktest']['available'])
 
 if __name__=='__main__': unittest.main()

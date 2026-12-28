@@ -101,7 +101,7 @@ def test_recursive_block_does_not_use_future_actuals():
     values[14:] = 999
     np.testing.assert_array_equal(module.recursive_predictions(LagModel(),dates[14:],values[:14],500),result)
 
-def test_tuning_is_train_only_and_comparison_is_fair():
+def test_fixed_configuration_is_holdout_independent_and_comparison_is_fair():
     rows = make_rows(250)
     a = json.loads(call(rows, 14).stdout)
     cutoff = 14 + int((len(rows)-14)*.8)
@@ -110,10 +110,10 @@ def test_tuning_is_train_only_and_comparison_is_fair():
     b = json.loads(call(rows, 14).stdout)
     m = a['metrics']
     assert m['experiment'] == b['metrics']['experiment']
-    assert m['experiment']['folds'] == 3
-    assert {c['id'] for c in m['experiment']['candidates']} == {'original','regularized','extended','trend','robust'}
-    assert m['horizonBacktest']['original']['testCount'] == m['horizonBacktest']['xgboost']['testCount']
-    assert m['horizonBacktest']['alternative']['testCount'] == m['horizonBacktest']['baseline']['testCount']
+    assert m['experiment']['selectionMethod'] == 'fixed_offline_development'
+    assert 'candidates' not in m['experiment']
+    assert set(m['horizonBacktest']).isdisjoint({'original','alternative'})
+    assert m['horizonBacktest']['xgboost']['testCount'] == m['horizonBacktest']['baseline']['testCount']
     assert m['rmse'] >= m['mae']
     assert m['wape'] >= 0
     assert m['dataQuality']['days'] == 250

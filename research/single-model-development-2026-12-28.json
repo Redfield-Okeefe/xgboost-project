@@ -1,0 +1,68 @@
+{
+  "protocol": "Development only, 6 tuning SKUs + patterns seeds 11/42; 7/14/30 day forward blocks; normalized by mean known demand floor 1; equal group weight",
+  "profiles": {
+    "balanced": [
+      100,
+      2,
+      0.06,
+      3,
+      4
+    ],
+    "compact": [
+      70,
+      2,
+      0.07,
+      5,
+      5
+    ],
+    "flexible": [
+      160,
+      3,
+      0.045,
+      3,
+      4
+    ],
+    "conservative": [
+      100,
+      1,
+      0.07,
+      4,
+      5
+    ]
+  },
+  "summary": {
+    "balanced": {
+      "group_mean_normalized_mae": {
+        "retail": 1.164269125332454,
+        "generated": 0.18867574024646916
+      },
+      "score": 0.6764724327894616,
+      "cases": 144
+    },
+    "compact": {
+      "group_mean_normalized_mae": {
+        "retail": 1.1622505190122456,
+        "generated": 0.18720650283349657
+      },
+      "score": 0.6747285109228711,
+      "cases": 144
+    },
+    "flexible": {
+      "group_mean_normalized_mae": {
+        "retail": 1.2041525196729366,
+        "generated": 0.19101946475289097
+      },
+      "score": 0.6975859922129137,
+      "cases": 144
+    },
+    "conservative": {
+      "group_mean_normalized_mae": {
+        "retail": 1.1041050309773675,
+        "generated": 0.18970286119959584
+      },
+      "score": 0.6469039460884817,
+      "cases": 144
+    }
+  },
+  "selected": "conservative"
+}

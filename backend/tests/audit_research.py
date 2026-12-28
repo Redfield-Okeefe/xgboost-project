@@ -69,7 +69,7 @@ def audit():
                         'wins': sum(r['mae'] < r['baseline_mae'] for r in cases),
                         'ties': sum(r['mae'] == r['baseline_mae'] for r in cases),
                         'losses': sum(r['mae'] > r['baseline_mae'] for r in cases)})
-    return {'xgboost': xgboost.__version__, 'numpy': np.__version__, 'pandas': pd.__version__,
+    return {'modelVersion': metric['experiment']['modelVersion'], 'xgboost': xgboost.__version__, 'numpy': np.__version__, 'pandas': pd.__version__,
             'protocol': 'Internal recursive chronological holdout; same dates and weekly baseline; synthetic UCI-derived dataset.',
             'cases_passed': len(results), 'forecast_days_verified': sum(r['horizon'] for r in results),
             'summary': summary, 'cases': results}

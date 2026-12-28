@@ -104,11 +104,15 @@ with detail:
         st.dataframe(pd.DataFrame(selected["external"]).T, width="stretch")
         st.write("**Holdout internal (rekursif)**")
         if selected["holdout"]["available"]:
-            st.dataframe(pd.DataFrame({k:selected["holdout"][k] for k in ("original","alternative","xgboost","baseline")}).T,width="stretch")
+            st.dataframe(pd.DataFrame({k:selected["holdout"][k] for k in ("original","alternative","xgboost","baseline") if k in selected["holdout"]}).T,width="stretch")
         else:
             st.warning(selected["holdout"]["reason"])
-        st.write("**Validasi pemilihan model**")
-        st.dataframe(pd.DataFrame([{"model":c["id"],"validation_mae":c["mae"]} for c in selected["experiment"]["candidates"]]),hide_index=True)
+        st.write("**Konfigurasi model**")
+        exp=selected["experiment"]
+        if exp.get("parameters"):
+            st.json(exp["parameters"])
+        elif exp.get("candidates"):
+            st.dataframe(pd.DataFrame([{"model":c["id"],"validation_mae":c["mae"]} for c in exp["candidates"]]),hide_index=True)
         st.write("**Feature importance (gain)**")
         st.dataframe(pd.DataFrame(selected["feature_importance"]),hide_index=True)
 

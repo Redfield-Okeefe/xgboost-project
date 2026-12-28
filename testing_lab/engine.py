@@ -91,7 +91,8 @@ def run_case(case, *, compare=False, imported=None):
     previous = {}
     old_values = []
     if compare:
-        old = train({"rows":history,"horizon":case.horizon}, legacy=True)
+        from research.archive.forecast_f5 import train as train_f5
+        old = train_f5({"rows":history,"horizon":case.horizon})
         old_values = [p["quantity"] for p in old["predictions"]]
         previous = {"previous": error_metrics(actual,np.asarray(old_values))}
     m = model["metrics"]
@@ -157,7 +158,7 @@ def run_suite(cases, progress=None, *, compare=False, imported=None):
                         "numpy":version("numpy"),"pandas":version("pandas"),
                         "sklearn":version("scikit-learn"),
                         "elapsed_seconds":round(time.perf_counter()-started,2),
-                        "protocol":"Chronological validation + unseen final horizon. Previous = phase 6, selected = phase 7." if compare else "Production chronological holdout + synthetic continuation."},
+                        "protocol":"Chronological validation + unseen final horizon. Previous = archived F5, selected = production single model." if compare else "Production chronological holdout + synthetic continuation."},
             "cases":results,"edge_checks":checks}
 
 
@@ -168,7 +169,7 @@ def report_frames(suite):
         if c["status"]=="ok":
             row.update({"holdout_available":c["holdout"]["available"],"holdout_days":c["holdout"]["holdoutDays"],
                         "holdout_blocks":c["holdout"]["blocks"],"holdout_unused_days":c["holdout"]["unusedDays"],
-                        "validation_horizon":c["experiment"]["validationHorizon"]})
+                        "validation_horizon":c["experiment"].get("validationHorizon")})
             for scope,group in (("external",c["external"]),("holdout",c["holdout"])):
                 for name in ("selected","previous","baseline") if scope=="external" else ("xgboost","original","alternative","baseline"):
                     for metric,value in group.get(name,{}).items():

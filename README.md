@@ -5,7 +5,7 @@ Sistem informasi penjualan berbasis web untuk prediksi penjualan UMKM menggunaka
 [![Backend integration](https://github.com/Redfield-Okeefe/xgboost-project/actions/workflows/backend-ci.yml/badge.svg?branch=main)](https://github.com/Redfield-Okeefe/xgboost-project/actions/workflows/backend-ci.yml)
 [![XGBoost testing lab](https://github.com/Redfield-Okeefe/xgboost-project/actions/workflows/testing-lab.yml/badge.svg?branch=main)](https://github.com/Redfield-Okeefe/xgboost-project/actions/workflows/testing-lab.yml)
 
-**Status pengembangan:** prediksi Fase 5 penelitian, interpretasi TreeSHAP, audit ulang validasi, dan penyempurnaan workspace React. Frontend tersedia di Cloudflare, backend Express/Python di Uppcoder, dan MongoDB Atlas `salestra_dev` digunakan bersama untuk lokal dan cloud. Pengembangan lokal tetap didukung.
+**Status pengembangan:** XGBoost konfigurasi tunggal (salestra-xgb-single-v1), interpretasi TreeSHAP, audit ulang validasi, dan penyempurnaan workspace React. Frontend tersedia di Cloudflare, backend Express/Python di Uppcoder, dan MongoDB Atlas `salestra_dev` digunakan bersama untuk lokal dan cloud. Pengembangan lokal tetap didukung.
 
 **Deployment:** [Buka Salestra](https://xgboost-project.salestra.workers.dev/) · [API health](https://xgboost-project.salestra.workers.dev/api/health) · [Panduan cloud](docs/cloud-deployment.md). Frontend dideploy otomatis dari branch `main`; pembaruan backend Uppcoder terpisah.
 
@@ -22,7 +22,7 @@ Sistem informasi penjualan berbasis web untuk prediksi penjualan UMKM menggunaka
 | Laporan | Filter invoice/produk, tanggal dan sumber; nomor urut global; pagination server-side 10–100 transaksi; ekspor CSV |
 | Histori harian | Impor CSV dengan preview, pemeriksaan konflik dan konfirmasi; tidak membuat invoice atau mengubah stok |
 | Prediksi | XGBoost untuk estimasi unit penjualan per produk, 7/14/30 hari; evaluasi kronologis dan baseline mingguan |
-| Interpretasi | Model terpilih, MAE/RMSE/MAPE/WAPE, feature importance, kontribusi TreeSHAP per hari, estimasi sederhana kebutuhan stok |
+| Interpretasi | Satu konfigurasi XGBoost, MAE/RMSE/MAPE/WAPE, feature importance, kontribusi TreeSHAP per hari, estimasi sederhana kebutuhan stok |
 | Simulasi | Seed workspace 90/180/365 hari serta katalog penelitian terpisah 18 produk × 364 hari |
 | Pengalaman pengguna | Light/dark mode, Inter Variable, kontrol form dan kalender, animasi ringan, sidebar desktop tanpa border, timeout 15 menit |
 
@@ -155,14 +155,26 @@ Data workspace berasal dari transaksi atau impor histori harian. Impor CSV stand
 Target model adalah **jumlah unit terjual per produk per hari**, bukan omzet rupiah.
 
 1. Validasi 90–1.800 hari lengkap, tanggal YYYY-MM-DD unik dan berurutan, serta kuantitas nonnegatif dan terhingga. Hari berjalan dikecualikan pada workspace. Histori aktual dan simulasi tidak boleh dicampur dalam satu pelatihan.
-2. Bentuk fitur kalender dan penjualan sebelumnya: lag 1/7/14 hari, rolling mean, variasi, serta fitur tambahan seperti lag 21/28, proporsi nol, median dan interval sejak penjualan sesuai konfigurasi. Fitur bulan/day-of-year hanya diaktifkan jika bagian pelatihan mencakup minimal 730 hari.
-3. Setelah warmup 14 hari, pisahkan 80% awal untuk pengembangan dan 20% akhir untuk holdout kronologis. Pilih dari lima kandidat (`original`, `regularized`, `extended`, `trend`, `robust`) berdasarkan MAE validasi expanding-window dua/tiga blok, **tanpa menggunakan holdout untuk memilih model**. Kandidat robust dinonaktifkan bila minimal separuh histori latih bernilai nol; konfigurasi tren memodelkan residual terhadap tren linear.
+2. Bentuk fitur kalender dan penjualan sebelumnya: lag 1/7/14 hari, rolling mean, variasi, lag 21/28, proporsi nol, median dan interval sejak penjualan. Fitur bulan/day-of-year hanya diaktifkan jika bagian pelatihan mencakup minimal 730 hari.
+3. Setelah warmup 14 hari, pisahkan 80% awal untuk pelatihan dan 20% akhir untuk holdout kronologis. Gunakan satu konfigurasi tetap XGBRegressor: 100 pohon, kedalaman 1, learning rate 0,07, min_child_weight 4, lambda 5, subsample 0,85, colsample_bytree 0,9 dan squared error. Parameter dipilih sekali pada data pengembangan terpisah; tidak ada pemilihan kandidat ketika pengguna menjalankan prediksi.
 4. Uji model pada blok holdout lengkap sepanjang horizon yang diminta, menggunakan prediksi rekursif dan pembanding seasonal naive lag 7 pada tanggal yang sama. Jika blok tidak cukup, metrik horizon tidak dibuat-buat.
-5. Latih ulang konfigurasi terpilih pada seluruh histori, hitung prediksi rekursif mulai sehari setelah tanggal terakhir dan kontribusi TreeSHAP. Prediksi nonnegatif, dibatasi maksimum kebijakan model, dan ditampilkan dengan pembulatan satu desimal.
+5. Latih ulang konfigurasi tetap pada seluruh histori, hitung prediksi rekursif mulai sehari setelah tanggal terakhir dan kontribusi TreeSHAP. Prediksi nonnegatif, dibatasi maksimum kebijakan model, dan ditampilkan dengan pembulatan satu desimal.
 
 MAE dan RMSE menggunakan unit/hari. MAPE memakai hari aktual positif saja; WAPE tidak didefinisikan jika total aktual nol. Metrik one-step memakai aktual sampai hari sebelumnya dan berbeda dari metrik rekursif horizon. Gain menunjukkan kepentingan fitur global; TreeSHAP menjelaskan kontribusi terhadap satu hasil, bukan hubungan sebab-akibat.
 
-### Hasil audit ulang — 21 Desember 2026
+### Evaluasi konfigurasi tunggal — 28 Desember 2026
+
+Empat profil pengembangan dengan fitur gabungan diuji pada enam SKU tuning dan pola sintetis seed 11/42. Satu profil tetap dipilih berdasarkan rata-rata MAE ternormalisasi dengan bobot sama untuk kelompok ritel dan pola buatan. Evaluasi sesudah penguncian parameter memakai 12 SKU penelitian lain (pernah digunakan di penelitian F5) dan pola sintetis seed 73/109; total 144 kasus 7/14/30 hari.
+
+| Model | Rata-rata MAE (unit/hari) |
+| --- | ---: |
+| XGBoost konfigurasi tunggal | 4,3807 |
+| F5 (arsip lima kandidat) | 3,7713 |
+| Seasonal naive (lag 7) | 5,6374 |
+
+Model tunggal unggul atas baseline pada 90/144 kasus, tetapi tidak meningkatkan MAE rata-rata terhadap versi lima kandidat. Rilis ini memprioritaskan konsistensi konfigurasi dan kesederhanaan antarmuka; bukan klaim akurasi meningkat. Audit holdout terpisah 54/54 kasus selesai (31/54 unggul atas baseline); pada horizon 30 hari MAE rata-rata model 4,0972, lebih tinggi daripada baseline 3,7567. Seluruh data evaluasi sintetis. Lihat [pemilihan pengembangan](research/single-model-development-2026-12-28.json) dan [hasil evaluasi per kasus](research/single-model-evaluation-2026-12-28.json) dan [audit holdout](research/single-model-holdout-2026-12-28.json). Hasil prediksi yang disimpan sebelum pembaruan tetap ditandai sebagai versi sebelumnya sampai dilatih ulang.
+
+### Arsip audit versi lima kandidat — 21 Desember 2026
 
 Data penelitian: 18 produk fiktif, 364 hari (22 Desember 2025–20 Desember 2026), 6.552 observasi. Pola disintesis dari dataset [Online Retail UCI](https://doi.org/10.24432/C5BW33), bukan transaksi UMKM Indonesia.
 
@@ -172,10 +184,10 @@ Data penelitian: 18 produk fiktif, 364 hari (22 Desember 2025–20 Desember 2026
 | 14 hari | 18 | 70 | 3,2417 | 4,7761 | 14/18 |
 | 30 hari | 18 | 60 | 3,2422 | 3,7567 | 10/18 |
 
-54/54 skenario berhasil dijalankan dengan XGBoost 3.4.1; 918 prediksi harian dan kontribusi fitur diverifikasi. Model memiliki MAE lebih rendah pada 39 kasus dan lebih tinggi pada 15 kasus. Ini adalah **audit holdout internal** per SKU, bukan set eksternal baru atau persentase akurasi. Rata-rata memberi bobot sama per SKU pada MAE yang dilaporkan; horizon berbeda mempunyai jumlah hari uji berbeda.
+Versi lama salestra-f5: 54/54 skenario berhasil dijalankan dengan XGBoost 3.4.1; 918 prediksi harian dan kontribusi fitur diverifikasi. Model memiliki MAE lebih rendah pada 39 kasus dan lebih tinggi pada 15 kasus. Ini adalah **audit holdout internal** per SKU, bukan set eksternal baru atau persentase akurasi. Rata-rata memberi bobot sama per SKU pada MAE yang dilaporkan; horizon berbeda mempunyai jumlah hari uji berbeda.
 
 Dokumentasi dan bukti:
-- [Validasi XGBoost terkini](docs/FORECAST_VALIDATION.md) · [hasil audit per SKU (JSON)](research/validation-audit-2026-12-21.json)
+- [Validasi XGBoost terkini](docs/FORECAST_VALIDATION.md) · [arsip audit F5 per SKU (JSON)](research/validation-audit-2026-12-21.json)
 - [Fase 3–4: metode dataset, tuning dan 108 evaluasi eksternal simulasi](research/README.md)
 - [Fase 5: TreeSHAP, demonstrasi dan studi kasus Bab IV](research/FASE-5.md)
 
@@ -245,7 +257,7 @@ xgboost-project/
 - Perkiraan stok tidak memasukkan lead time, stok pengaman, pesanan berjalan, atau kejadian luar biasa. Data simulasi belum memvalidasi efektivitas model pada usaha aktual.
 - JWT disimpan di browser, berlaku delapan jam; timeout UI 15 menit (peringatan pada menit 14) bukan pencabutan token server. Deployment produksi memerlukan penguatan sesi, audit, backup, dan pengamanan data.
 - Gunakan `DEMO_MODE=false` bila aplikasi dipublikasikan. Jangan hubungkan tes otomatis ke database produksi. Backend membatasi satu proses forecast aktif dan waktu proses Python 90 detik.
-- Hasil model dapat bervariasi menurut data, versi library, dan perangkat. Model terpilih tidak selalu unggul dari baseline.
+- Hasil model dapat bervariasi menurut data, versi library, dan perangkat. Model tunggal tidak selalu unggul dari baseline dan pada simulasi ini MAE rata-ratanya lebih tinggi dari F5.
 
 ## Dokumentasi dan lisensi
 

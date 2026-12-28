@@ -2,7 +2,7 @@ import json
 import unittest
 import numpy as np
 
-from backend.ml.forecast import demand_features, train
+from backend.ml.forecast import demand_features, train, MODEL_PARAMS, MODEL_ID
 from testing_lab.engine import generate_rows
 
 
@@ -25,27 +25,19 @@ class DemandFeaturesTests(unittest.TestCase):
         self.assertEqual(demand_features([0] * 40)['days_since_sale'], 29)
         self.assertEqual(demand_features([5] * 27 + [1000])['median28'], 5)
 
-    def test_validation_and_legacy(self):
+    def test_fixed_configuration_for_all_horizons_and_sparse_history(self):
         rows = generate_rows('spike', 180, 42)
-        payload = {'rows': rows, 'horizon': 30}
-        result = train(payload)
-        json.dumps(result, allow_nan=False)
-        exp = result['metrics']['experiment']
-        self.assertEqual(exp['folds'], 3)
-        self.assertEqual(len(exp['candidates']), 5)
-        self.assertEqual(exp['candidates'][-1]['id'], 'robust')
-        self.assertIn('lag28', exp['candidates'][-1]['features'])
-        self.assertEqual(len(result['predictions']), 30)
-        legacy = train(payload, legacy=True)['metrics']['experiment']
-        self.assertEqual((legacy['folds'], len(legacy['candidates'])), (2, 3))
-
-    def test_sparse_history_avoids_median_collapse(self):
-        rows = generate_rows('stable', 90, 42)
-        for i, r in enumerate(rows):
-            if i % 4:
-                r['quantity'] = 0
-        result = train({'rows': rows, 'horizon': 7})
-        exp = result['metrics']['experiment']
+        for horizon in (7, 14, 30):
+            result = train({'rows': rows, 'horizon': horizon})
+            json.dumps(result, allow_nan=False)
+            exp = result['metrics']['experiment']
+            self.assertEqual(exp['selected'], MODEL_ID)
+            self.assertEqual(exp['parameters'], MODEL_PARAMS)
+            self.assertNotIn('candidates', exp)
+            self.assertIn('lag28', exp['features'])
+            self.assertEqual(len(result['predictions']), horizon)
+        sparse = [{**r,'quantity':r['quantity'] if i%4==0 else 0}
+                  for i,r in enumerate(rows[:90])]
+        exp = train({'rows':sparse,'horizon':7})['metrics']['experiment']
         self.assertTrue(exp['sparseHistory'])
-        self.assertEqual(exp['folds'], 2)
-        self.assertNotIn('robust', [c['id'] for c in exp['candidates']])
+        self.assertEqual(exp['parameters'], MODEL_PARAMS)

@@ -4,7 +4,7 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 import numpy as np
 import pandas as pd
-from backend.ml import forecast
+from research.archive import forecast_f5 as forecast
 
 REF = "5b0028deb0eefdbc666c7a458ebe2659f6504e89"
 GRID = {'F2': None, 'ringan': (45, 2, .06, 6, 6),

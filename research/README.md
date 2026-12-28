@@ -1,5 +1,7 @@
 # Salestra · Fase 3 dan 4
 
+> Arsip Fase 3–4. Produksi sekarang menggunakan satu konfigurasi tetap; lihat [validasi terbaru](../docs/FORECAST_VALIDATION.md).
+
 ## Data dan batas penggunaan
 
 Data simulasi fiktif untuk penelitian perangkat lunak. Tidak ada data UMKM atau identitas pelanggan dalam keluaran. Sumber kalibrasi adalah Chen, D. (2015). [Online Retail](https://doi.org/10.24432/C5BW33), UCI Machine Learning Repository, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Pengolahan dan sintesis oleh proyek Salestra. Sumber menggambarkan ritel daring Inggris dengan pembeli grosir. Harga rupiah, nama, SKU dan penanggalan baru adalah asumsi simulasi. Polanya tidak mewakili pasar Indonesia.

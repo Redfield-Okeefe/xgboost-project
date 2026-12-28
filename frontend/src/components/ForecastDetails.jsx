@@ -4,7 +4,6 @@ import {Info} from 'lucide-react';
 import {int,shortDate} from '../lib/api';
 import {Badge} from './UI';
 
-const modelNames={robust:'XGBoost galat absolut',trend:'XGBoost + tren linear',original:'XGBoost awal',regularized:'Pohon lebih sederhana',extended:'Fitur tambahan'};
 const featureNames={
  lag21:'Penjualan 21 hari sebelumnya',lag28:'Penjualan 28 hari sebelumnya',
  median28:'Median penjualan hingga 28 hari',zero_share28:'Proporsi hari tanpa penjualan (hingga 28 hari)',
@@ -15,18 +14,17 @@ const number=(v,unit='')=>v==null?'—':Number(v).toLocaleString('id-ID',{minimu
 export function ForecastDetails({metrics}){
  const experiment=metrics?.experiment,quality=metrics?.dataQuality,features=metrics?.featureImportance;
  if(!experiment)return null;
- const selected=experiment.candidates.find(c=>c.id===experiment.selected);
+ const fixed=experiment.modelVersion==='salestra-xgb-single-v1';
+ const params=experiment.parameters;
  return <div className="forecast-details">
   <section className="panel">
-   <div className="panel-head"><div><h2>Pemilihan model</h2><p>{experiment.folds} validasi kronologis × {experiment.validationHorizon} hari, sebelum data uji akhir.</p></div><Badge tone="success">{modelNames[experiment.selected]}</Badge></div>
-   <div className="table-scroll"><table className="data-table"><thead><tr><th>Konfigurasi</th><th>Jumlah pohon</th><th>Kedalaman</th><th>MAE validasi</th></tr></thead><tbody>{experiment.candidates.map(c=><tr key={c.id}><td>{modelNames[c.id]} {c.id===experiment.selected&&<Badge tone="success">Terpilih</Badge>}</td><td>{c.parameters.n_estimators}</td><td>{c.parameters.max_depth}</td><td>{Number(c.mae).toFixed(4)}</td></tr>)}</tbody></table></div>
-   <div className="table-footer">Pelatihan sampai {shortDate(experiment.trainingEnd)} · Pengujian mulai {shortDate(experiment.holdoutStart)} · Learning rate terpilih {selected?.parameters.learning_rate}</div>
-   {(experiment.selected==='robust'||experiment.sparseHistory)&&<div className="disclaimer"><Info size={18}/><p>{experiment.sparseHistory?'Setidaknya separuh hari dalam data latih tidak memiliki penjualan. Kandidat galat absolut dinonaktifkan untuk mengurangi risiko prediksi mendekati nol.':'Model ini memperkirakan penjualan tipikal. Lonjakan sesekali dapat membuat kebutuhan aktual lebih tinggi.'} Periksa juga total penjualan sebelum menentukan stok.</p></div>}
-   <div className="disclaimer"><Info size={18}/><p>Model dipilih berdasarkan MAE validasi terkecil, bukan data pengujian akhir. Model awal dapat tetap terpilih apabila lebih baik. {experiment.validationHorizon!==metrics.horizonBacktest?.horizon?'Horizon validasi lebih pendek karena jumlah data terbatas.':''}</p></div>
+   <div className="panel-head"><div><h2>Model prediksi</h2><p>{fixed?'Satu konfigurasi XGBoost yang digunakan untuk seluruh produk dan periode.':'Hasil tersimpan dari versi sebelum penyederhanaan model.'}</p></div><Badge tone={fixed?'success':'neutral'}>{fixed?'XGBoost':'Versi sebelumnya'}</Badge></div>
+   {fixed&&params&&<details className="forecast-tech"><summary>Detail konfigurasi</summary><dl className="forecast-facts"><div><dt>Jumlah pohon</dt><dd>{int(params.n_estimators)}</dd></div><div><dt>Kedalaman pohon</dt><dd>{int(params.max_depth)}</dd></div><div><dt>Learning rate</dt><dd>{params.learning_rate}</dd></div><div><dt>Periode latih sampai</dt><dd>{shortDate(experiment.trainingEnd)}</dd></div><div><dt>Pengujian mulai</dt><dd>{shortDate(experiment.holdoutStart)}</dd></div></dl></details>}
+   {experiment.sparseHistory&&<div className="disclaimer"><Info size={18}/><p>Banyak hari tanpa penjualan. Periksa kebutuhan stok dengan lebih hati-hati karena permintaan tidak teratur.</p></div>}
   </section>
   <div className="prediction-grid">
    <section className="panel"><div className="panel-head"><div><h2>Kualitas data &amp; pengujian</h2><p>Data harian lengkap sebelum pelatihan.</p></div></div>
-    <dl className="forecast-facts"><div><dt>Periode historis</dt><dd>{shortDate(quality.from)} – {shortDate(quality.to)}</dd></div><div><dt>Hari lengkap / penjualan nol</dt><dd>{int(quality.days)} / {int(quality.zeroDays)}</dd></div><div><dt>MAPE satu langkah</dt><dd>{number(metrics.mape,'%')}</dd></div><div><dt>RMSE satu langkah</dt><dd>{number(metrics.rmse,' unit')}</dd></div><div><dt>WAPE satu langkah</dt><dd>{number(metrics.wape,'%')}</dd></div><div><dt>Waktu komputasi Python</dt><dd>{number(metrics.elapsedSeconds,' detik')}</dd></div></dl>
+    <dl className="forecast-facts"><div><dt>Periode historis</dt><dd>{shortDate(quality?.from)} – {shortDate(quality?.to)}</dd></div><div><dt>Hari lengkap / penjualan nol</dt><dd>{int(quality?.days)} / {int(quality?.zeroDays)}</dd></div><div><dt>MAPE satu langkah</dt><dd>{number(metrics.mape,'%')}</dd></div><div><dt>RMSE satu langkah</dt><dd>{number(metrics.rmse,' unit')}</dd></div><div><dt>WAPE satu langkah</dt><dd>{number(metrics.wape,'%')}</dd></div><div><dt>Waktu komputasi Python</dt><dd>{number(metrics.elapsedSeconds,' detik')}</dd></div></dl>
    </section>
    <section className="panel"><div className="panel-head"><div><h2>Fitur yang digunakan model</h2><p>{experiment.selected==='trend'?'Gain pohon untuk variasi harian. Tren sebelum data uji: '+experiment.trendSlopePerDay+' unit/hari.':'Kepentingan relatif berdasarkan gain, bukan hubungan sebab akibat.'}</p></div></div><div className="feature-list">{features?.map(f=><div className="feature-row" key={f.feature}><div><span>{featureNames[f.feature]||f.feature}</span><strong>{number(f.gainPercent,'%')}</strong></div><div className="feature-track"><div style={{width:Math.max(0,Math.min(100,f.gainPercent))+'%'}}/></div></div>)}</div></section>
   </div>

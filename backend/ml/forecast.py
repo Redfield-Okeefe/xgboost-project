@@ -2,7 +2,7 @@
 
 Protocol: one JSON object on stdin, one JSON object on stdout. Errors use stderr.
 Output metrics.explanation.days carries exact TreeSHAP values for the final recursive forecast.
-For trend models, add trendBase separately. Apply adjustment before rounding to one decimal.
+Uses one fixed XGBRegressor profile selected offline; apply clipping before rounding.
 Input: {"rows":[{"date":"YYYY-MM-DD","quantity":12},...],"horizon":7}
 No external network needed. The model is fitted on incoming user-scoped data.
 """
@@ -95,8 +95,7 @@ def recursive_predictions(model, target_dates, observed, cap, *, explanation=Non
     history = list(observed)
     predictions = []
     columns = list(getattr(model, 'feature_names_in_', FEATURES))
-    trend = isinstance(model, TrendRegressor)
-    estimator = model.residual if trend else model
+    estimator = model
     # Preserve the learned column order. Avoid allocating a DataFrame per day.
     fast = isinstance(estimator, XGBRegressor)
     if fast:
@@ -107,10 +106,6 @@ def recursive_predictions(model, target_dates, observed, cap, *, explanation=Non
         features = features_for(date, history, demand='lag28' in columns)
         if fast:
             base = 0.
-            if trend:
-                base = model.intercept + model.slope * features['time_index']
-                for name, offset in TREND_OFFSETS:
-                    features[name] -= base - offset * model.slope
             row[0] = [features[name] for name in names]
             raw = base + float(estimator.predict(row, validate_features=False)[0])
         else:
@@ -129,7 +124,7 @@ def recursive_predictions(model, target_dates, observed, cap, *, explanation=Non
             pred_contribs=True, approx_contribs=False)
         explanation.update({
             'method': 'TreeSHAP', 'scope': 'final_refit_recursive_forecast',
-            'trendAdjusted': trend,
+            'trendAdjusted': False,
             'days': [
                 {'date': date.strftime('%Y-%m-%d'), 'bias': float(c[-1]),
                  'trendBase': float(base), 'raw': float(raw),
@@ -185,99 +180,30 @@ def horizon_backtest(model, values, dates, start, horizon):
             'baseline': error_metrics(actual, np.asarray(baseline))}
 
 
-BASE_PARAMS = dict(n_estimators=140, max_depth=4, learning_rate=0.06, subsample=0.85,
-                   colsample_bytree=0.9, objective='reg:squarederror', random_state=42,
-                   n_jobs=2, tree_method='hist')
-CANDIDATES = [
-    ('original', FEATURES, BASE_PARAMS),
-    ('regularized', ALL_FEATURES, {**BASE_PARAMS, 'max_depth': 2, 'n_estimators': 100,
-                                  'learning_rate': 0.08, 'min_child_weight': 3, 'reg_lambda': 3}),
-    ('extended', ALL_FEATURES, {**BASE_PARAMS, 'max_depth': 3, 'n_estimators': 180,
-                               'learning_rate': 0.04, 'reg_lambda': 2}),
-    ('trend', ['time_index','dayofweek','is_weekend','lag1','lag7','lag14','rolling7','rolling14'],
-     {**BASE_PARAMS, 'max_depth': 2, 'n_estimators': 60, 'learning_rate': 0.05,
-      'min_child_weight': 4, 'reg_lambda': 5}),
-    ('robust', ROBUST_FEATURES,
-     {**BASE_PARAMS, 'objective': 'reg:absoluteerror', 'max_depth': 2, 'n_estimators': 60,
-      'learning_rate': 0.045, 'min_child_weight': 5, 'reg_lambda': 4}),
-]
+MODEL_VERSION = 'salestra-xgb-single-v1'
+MODEL_ID = 'xgboost-single'
+# Locked after development-only validation (research/select_single_model.py).
+# Squared error models expected quantity, including intermittent zero-sale days.
+MODEL_PARAMS = dict(n_estimators=100, max_depth=1, learning_rate=0.07,
+                    min_child_weight=4, reg_lambda=5, subsample=0.85,
+                    colsample_bytree=0.9, objective='reg:squarederror',
+                    random_state=42, n_jobs=2, tree_method='hist')
+MODEL_FEATURES = list(dict.fromkeys(ALL_FEATURES + ROBUST_FEATURES))
 
 
-TREND_OFFSETS = [('lag1',1), ('lag7',7), ('lag14',14), ('rolling7',4), ('rolling14',7.5)]
+def model_features(training_days):
+    # Same calendar policy for holdout and refit; don't leak holdout length/content.
+    return [name for name in MODEL_FEATURES
+            if training_days >= 730 or name not in ('month', 'dayofyear')]
 
 
-class TrendRegressor:
-    """Extrapolate a linear trend and use shallow trees to estimate daily deviations."""
-    def __init__(self, params):
-        self.residual = XGBRegressor(**params)
-
-    def detrend(self, frame):
-        t = frame['time_index'].to_numpy(dtype=float)
-        base = self.intercept + self.slope*t
-        features = frame.drop(columns=['time_index']).copy()
-        for name, offset in TREND_OFFSETS:
-            features[name] -= base - offset*self.slope
-        return features, base
-
-    def fit(self, frame, y):
-        self.feature_names_in_ = frame.columns.to_list()
-        self.slope, self.intercept = np.polyfit(frame['time_index'], y, 1)
-        features, base = self.detrend(frame)
-        self.residual.fit(features, y-base)
-
-    def predict(self, frame):
-        features, base = self.detrend(frame)
-        return base + self.residual.predict(features)
-
-    def get_booster(self):
-        return self.residual.get_booster()
-
-
-def fit_candidate(candidate, X, y, end):
-    _, columns, params = candidate
-    model = TrendRegressor(params) if candidate[0] == 'trend' else XGBRegressor(**params)
+def fit_model(X, y, end, columns):
+    model = XGBRegressor(**MODEL_PARAMS)
     model.fit(X.iloc[:end][columns], y[:end])
     return model
 
 
-def tune(X, y, values, dates, cutoff, horizon, candidates, *, max_folds=3):
-    # Add a third origin when possible without shortening the validation horizon.
-    validation_horizon = max(h for h in (7, 14, 30)
-                             if h <= horizon and cutoff - 2*h >= 30)
-    folds = 3 if max_folds >= 3 and cutoff - 3*validation_horizon >= 30 else 2
-    scores = []
-    for c in candidates:
-        errors = []
-        for origin in range(cutoff-folds*validation_horizon, cutoff, validation_horizon):
-            model = fit_candidate(c, X, y, origin)
-            start = 14+origin
-            known = values[:start]
-            pred = recursive_predictions(model, dates[start:start+validation_horizon], known,
-                                         max(500., float(max(known))*3))
-            errors.extend(abs(values[start:start+validation_horizon]-pred))
-        scores.append(float(np.mean(errors)))
-    alternate = min(range(1, len(scores)), key=lambda i: scores[i])
-    winner = min(range(len(scores)), key=lambda i: scores[i])
-    experiment = {'selected': candidates[winner][0], 'alternative': candidates[alternate][0],
-                  'folds': folds, 'validationHorizon': validation_horizon, 'trainingEnd': dates[13+cutoff].strftime('%Y-%m-%d'),
-                  'holdoutStart': dates[14+cutoff].strftime('%Y-%m-%d'),
-                  'candidates': [{'id': c[0], 'mae': round(score, 4), 'parameters': c[2],
-                                  'features': list(c[1])} for c, score in zip(candidates, scores)]}
-    return winner, alternate, experiment
-
-
-def candidates_for_history(training_days, legacy=False):
-    if legacy:
-        return CANDIDATES[:3]
-    # A single year can make annual calendar fields proxies for a trend.
-    # Use the same columns for validation, evaluation and final refit.
-    if training_days < 730:
-        return [(name, [f for f in cols if f not in ('month', 'dayofyear')], params)
-                for name, cols, params in CANDIDATES]
-    return CANDIDATES
-
-
-def train(payload, *, legacy=False):
+def train(payload):
     started = time.perf_counter()
     horizon = payload.get('horizon', 7)
     if isinstance(horizon, str) and horizon in ('7', '14', '30'):
@@ -288,42 +214,29 @@ def train(payload, *, legacy=False):
     series = series_from_rows(payload['rows'])
     values = series.to_numpy(dtype=float)
     dates = series.index
-    X = pd.DataFrame([features_for(dates[i], values[:i], demand=not legacy)
+    X = pd.DataFrame([features_for(dates[i], values[:i], demand=True)
                       for i in range(14, len(series))])
     y = values[14:]
     cutoff = int(len(X)*0.8)
     if cutoff < 44 or len(X)-cutoff < 10:
         raise ValueError('Data training atau testing belum mencukupi.')
-    candidates = candidates_for_history(14 + cutoff, legacy)
-    # With a zero median, absolute loss can favour near-zero daily forecasts
-    # even when total demand is material. Keep the squared-loss candidates.
+    columns = model_features(14 + cutoff)
     sparse = np.count_nonzero(values[:14+cutoff]) * 2 <= 14 + cutoff
-    if sparse and not legacy:
-        candidates = [c for c in candidates if c[0] != 'robust']
-    # Preserve the phase-one selection protocol for sparse products.
-    winner, alternate, experiment = tune(
-        X, y, values, dates, cutoff, horizon, candidates,
-        max_folds=2 if legacy or sparse else 3)
-
-    experiment['sparseHistory'] = bool(sparse)
-    if not legacy:
-        experiment['modelVersion'] = 'salestra-f5'
-    fitted = {i: fit_candidate(candidates[i], X, y, cutoff) for i in {0, winner, alternate}}
-    model = fitted[winner]
-    test_pred = np.maximum(0, model.predict(X.iloc[cutoff:][candidates[winner][1]]))
+    experiment = {'selected': MODEL_ID, 'modelVersion': MODEL_VERSION,
+                  'selectionMethod': 'fixed_offline_development',
+                  'parameters': dict(MODEL_PARAMS), 'features': columns,
+                  'trainingEnd': dates[13+cutoff].strftime('%Y-%m-%d'),
+                  'holdoutStart': dates[14+cutoff].strftime('%Y-%m-%d'),
+                  'sparseHistory': bool(sparse)}
+    model = fit_model(X, y, cutoff, columns)
+    test_pred = np.maximum(0, model.predict(X.iloc[cutoff:][columns]))
     y_test = y[cutoff:]
     horizon_eval = horizon_backtest(model, values, dates, 14+cutoff, horizon)
-    if horizon_eval['available']:
-        for label, idx in [('original', 0), ('alternative', alternate)]:
-            horizon_eval[label] = (horizon_eval['xgboost'] if idx == winner else
-                horizon_backtest(fitted[idx], values, dates, 14+cutoff, horizon)['xgboost'])
-    final = fit_candidate(candidates[winner], X, y, len(X))
+    final = fit_model(X, y, len(X), columns)
     gains = final.get_booster().get_score(importance_type='gain')
     total_gain = sum(gains.values())
     importance = [{'feature': f, 'gainPercent': round(100*gains.get(f,0)/total_gain,2) if total_gain else 0}
-                  for f in sorted(candidates[winner][1], key=lambda f: -gains.get(f,0)) if f != 'time_index']
-    if candidates[winner][0] == 'trend':
-        experiment['trendSlopePerDay'] = round(float(model.slope), 6)
+                  for f in sorted(columns, key=lambda f: -gains.get(f,0))]
     future_dates = [dates[-1]+timedelta(days=i) for i in range(1,horizon+1)]
     explanation = {}
     future_values = recursive_predictions(final, future_dates, values, max(500.0,float(max(values))*3.0), explanation=explanation)

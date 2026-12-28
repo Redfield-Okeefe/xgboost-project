@@ -1,5 +1,7 @@
 # Salestra | Prediksi penjualan dan interpretasi XGBoost
 
+> Arsip versi F5 (lima kandidat); bukan konfigurasi produksi terbaru. Lihat [validasi model tunggal](../docs/FORECAST_VALIDATION.md).
+
 ## Panduan demonstrasi
 
 Aktifkan `DEMO_MODE=true` pada konfigurasi backend lokal, mulai ulang backend, lalu masuk ke Salestra. Buka **Prediksi → Simulasi penelitian**, pilih **Botol minum** dan **7 hari**, lalu klik **Latih & Prediksi**. Ganti tanggal pada bagian penjelasan untuk melihat kontribusi fitur setiap hari. Gunakan **Reset hasil simulasi** untuk menghapus hasil pada halaman. Beralih ke **Workspace** untuk kembali ke produk akun.
