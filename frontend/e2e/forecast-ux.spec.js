@@ -28,6 +28,12 @@ test('saved forecast, clear horizon, daily pagination and technical details',asy
  await expect(ticks.first()).toContainText('2026');
  await expect(ticks.last()).toContainText('25 Jan');
  await expect.poll(async()=>(await ticks.allTextContents()).some(t=>t.includes('2027'))).toBe(true);
+ await expect.poll(()=>ticks.first().evaluate(el=>{
+  const chart=el.closest('svg');
+  const gridLines=Array.from(chart.querySelectorAll('.recharts-cartesian-grid-horizontal line'));
+  const baseline=Math.max(...gridLines.map(line=>line.getBoundingClientRect().bottom));
+  return gridLines.length>0&&el.getBoundingClientRect().top-baseline>=20;
+ })).toBe(true);
  await expect.poll(()=>ticks.evaluateAll(labels=>{
   const bounds=document.querySelector('.forecast-chart-panel .chart-area').getBoundingClientRect();
   const rects=labels.map(el=>el.getBoundingClientRect());
