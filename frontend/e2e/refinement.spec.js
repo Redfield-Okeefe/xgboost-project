@@ -157,12 +157,12 @@ test('forecast experiment, horizon comparison and inventory are responsive',asyn
  await page.route('**/api/forecast/latest?**',route=>route.fulfill({json:result,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'authorization,content-type'}}));
  const trigger=page.getByRole('button',{name:'Buka menu'});if(await trigger.isVisible())await trigger.click();
  await page.getByRole('navigation',{name:'Menu utama'}).getByRole('link',{name:'Prediksi',exact:true}).click();
- await page.getByText('Analisis model dan penjelasan prediksi',{exact:true}).click();
+ await expect(page.getByText('55 unit',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Evaluasi model',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Model prediksi'})).toBeVisible();
  await expect(page.getByRole('heading',{name:'Pemilihan model'})).toHaveCount(0);
  await expect(page.getByRole('heading',{name:'Evaluasi prediksi 7 hari'})).toBeVisible();
  await expect(page.getByRole('heading',{name:'Fitur yang digunakan model'})).toBeVisible();
- await expect(page.getByText('55 unit',{exact:true})).toBeVisible();
  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  await page.getByRole('button',{name:'Aktifkan mode malam'}).click();
  await expect(page.locator('html')).toHaveAttribute('data-theme','dark');

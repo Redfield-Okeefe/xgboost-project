@@ -1,7 +1,7 @@
 .phase5-controls .panel-head,.forecast-result-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
 .forecast-switch{display:inline-flex;gap:3px;padding:3px;background:var(--surface);border:1px solid var(--line);border-radius:9px;max-width:100%}
 .forecast-switch button{border:0;background:transparent;color:var(--muted);padding:9px 13px;font:inherit;font-size:13px;font-weight:600;border-radius:6px;cursor:pointer}
-.forecast-switch button[aria-pressed=true]{background:var(--brand);color:white}
+.forecast-switch button[aria-pressed=true]{background:var(--brand);color:var(--on-brand,#fff)}
 .forecast-switch button:disabled{cursor:wait;opacity:.6}
 .research-source{display:flex;gap:12px;align-items:flex-start;margin:0 20px 16px;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-size:13px}
 .research-source svg{flex-shrink:0;color:var(--brand)}
@@ -10,7 +10,6 @@
 .phase5-reset{padding:0 20px 16px;display:flex;justify-content:flex-end}
 .forecast-result-heading h2{margin:0;font-size:20px}
 .forecast-result-heading{margin:4px 0}
-.phase5-metrics .metric-card strong{font-size:clamp(22px,2vw,29px);overflow-wrap:anywhere}
 .explain-date{min-width:175px}
 .shap-summary{margin:0 20px 12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;padding:14px;border:1px solid var(--line);border-radius:8px}
 .shap-summary span,.shap-row small{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
@@ -27,13 +26,79 @@
 :root[data-theme=dark] .shap-row strong.positive{color:#8bdfba}
 :root[data-theme=dark] .shap-row strong.negative{color:#ffb195}
 @media(max-width:600px){.shap-row{grid-template-columns:minmax(0,1fr) 90px;gap:6px 10px}.shap-row .shap-track{grid-column:1;grid-row:2}.shap-row strong{grid-column:2;grid-row:1/3}.shap-summary{grid-template-columns:1fr 1fr}.forecast-switch button{padding:8px 10px}.explain-date{width:100%}}
-.phase5-stack{display:grid;gap:16px;grid-template-columns:minmax(0,1fr);margin-top:16px}
-.phase5-stack>.panel{min-width:0;margin:0}
 .shap-sentence{margin:0 20px 16px;font-size:14px;line-height:1.6}
 .forecast-result-heading .tag{white-space:normal;overflow-wrap:anywhere}
 
-.forecast-analysis>summary,.forecast-tech>summary{cursor:pointer;font-weight:650;color:var(--ink);padding:4px 0}
-.forecast-analysis[open]>summary,.forecast-tech[open]>summary{margin-bottom:12px}
-.forecast-analysis .analysis-description{color:var(--muted);font-size:.9rem;margin:0 0 16px}
-.forecast-analysis .forecast-details{margin-bottom:16px}
-.forecast-tech .forecast-facts{margin-top:12px}
+
+/* Salestra forecasting: focused results, responsive disclosure, clear data status. */
+.forecast-results,.forecast-view-content{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;min-width:0}
+.forecast-results>.forecast-result-heading{margin:4px 0 0}
+.forecast-result-heading h2{font-size:clamp(20px,2.2vw,25px);letter-spacing:-.025em}
+.forecast-badges{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.forecast-status{display:flex;align-items:flex-start;background:#fff8e9;color:#79520f;border:1px solid #ead9b8;border-radius:12px;gap:12px;padding:15px 16px}
+.forecast-status>svg{flex-shrink:0;margin-top:2px}
+.forecast-status>div{flex:1;min-width:0}
+.forecast-status strong{font-size:14px}
+.forecast-status p{font-size:13px;line-height:1.55;margin:4px 0 0}
+.forecast-status .btn{flex-shrink:0;align-self:center;background:transparent;color:inherit;border-color:currentColor;min-height:38px;padding:8px 12px;font-size:12px}
+:root[data-theme=dark] .forecast-status{background:#362c1c;color:#f4d69a;border-color:#5b492e}
+.forecast-views{display:flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:5px;min-width:0}
+.forecast-views button{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 8px;min-height:44px;background:transparent;color:var(--muted);border:1px solid transparent;border-radius:8px;font:inherit;font-size:13px;font-weight:600;text-align:center;line-height:1.25}
+.forecast-views button[aria-pressed=true]{background:var(--brand);color:var(--on-brand,#fff)}
+.forecast-views button:not([aria-pressed=true]):hover{border-color:var(--line);color:var(--ink)}
+.forecast-summary.metric-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0}
+.forecast-summary .metric-card{display:flex;flex-direction:column;gap:5px;padding:19px 20px}
+.forecast-summary .metric-card strong{font-size:clamp(22px,2.2vw,30px);margin:3px 0;font-variant-numeric:tabular-nums}
+.forecast-summary .metric-card em{font-size:.53em;font-style:normal;letter-spacing:0;font-weight:600}
+.forecast-summary .estimate-main{border-color:var(--brand)}
+.forecast-summary .estimate-main strong{color:var(--brand)}
+.forecast-summary .trend-positive{color:var(--brand)}
+.forecast-summary .trend-negative{color:#a25828}
+:root[data-theme=dark] .forecast-summary .trend-negative{color:#ffbe91}
+.forecast-chart-panel{margin:0;min-width:0}
+.forecast-chart-panel .chart-area{min-height:0}
+.forecast-dash{background:transparent!important;border-top:2px dashed var(--brand);width:16px!important;height:2px!important;border-radius:0!important}
+.forecast-view-content>.panel,.forecast-details>.panel,.forecast-details .prediction-grid>.panel{padding-bottom:16px;margin:0;min-width:0}
+.forecast-view-content .disclaimer{margin:8px 20px 0;padding:12px}
+.forecast-view-content .disclaimer svg,.forecast-note svg{flex-shrink:0}
+.forecast-view-content .disclaimer p,.forecast-note p{font-size:13px;line-height:1.5;margin:0}
+.forecast-eval-preview{display:grid;grid-template-columns:minmax(180px,.8fr) minmax(0,1.6fr);align-items:center;gap:24px;padding:18px 20px!important}
+.forecast-eval-preview .metric-card{padding:14px 18px;background:transparent}
+.forecast-eval-preview h2{font-size:16px;margin:0 0 6px}
+.forecast-eval-preview p{color:var(--muted);font-size:13px;margin:0 0 12px;line-height:1.5}
+.forecast-eval-preview .btn{min-height:38px;font-size:12px}
+.forecast-daily .panel-head{align-items:center}
+.daily-total{display:flex;flex-direction:column;gap:4px;text-align:right}
+.daily-total span,.forecast-pagination{font-size:12px;color:var(--muted)}
+.daily-total strong{font-size:18px;font-variant-numeric:tabular-nums}
+.forecast-daily .data-table{min-width:0}
+.forecast-daily .data-table th:last-child,.forecast-daily .data-table td:last-child{text-align:right}
+.forecast-daily .data-table td{padding-top:13px;padding-bottom:13px}
+.forecast-pagination{padding:12px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.forecast-pagination>div{display:flex;align-items:center;gap:10px}
+.forecast-pagination .btn{min-width:38px;min-height:38px;padding:6px}
+.forecast-eval-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 20px 18px}
+.forecast-eval-metrics>div{padding:14px;border:1px solid var(--line);border-radius:9px;display:grid;gap:6px}
+.forecast-eval-metrics span,.forecast-eval-metrics small{color:var(--muted);font-size:12px;line-height:1.45}
+.forecast-eval-metrics strong{font-size:19px;line-height:1.2;font-variant-numeric:tabular-nums}
+.forecast-note{display:flex;align-items:flex-start;gap:10px;margin:0 20px 12px;padding:12px 14px;background:var(--surface);color:var(--muted);border:1px solid var(--line);border-radius:9px}
+.forecast-help{margin:12px 20px 0;border:1px solid var(--line);border-radius:8px}
+.forecast-help>summary{padding:12px 14px;font-size:13px;font-weight:600;cursor:pointer;color:var(--ink)}
+.forecast-help[open]>summary{margin-bottom:0}
+.forecast-help dl{margin:0;padding:0 14px 12px;display:grid;gap:5px}
+.forecast-help dt{font-size:13px;font-weight:650}
+.forecast-help dd,.forecast-help p{margin:0;color:var(--muted);font-size:13px;line-height:1.5}
+.forecast-help dd{margin-bottom:7px}
+.forecast-help>p{padding:0 14px 14px}
+.forecast-help .forecast-facts{padding:0 14px 9px}
+.forecast-help .forecast-facts div{gap:8px}
+.forecast-tech.forecast-help .forecast-facts dd{margin:0}
+.forecast-tech.forecast-help .forecast-facts dt{font-weight:400}
+.forecast-details .forecast-facts dd{overflow-wrap:anywhere}
+.phase5-explanation .shap-summary{background:var(--surface)}
+.shap-summary strong{overflow-wrap:anywhere}
+@media(max-width:1000px){.forecast-summary .metric-card{padding:16px}.forecast-eval-metrics{gap:8px}}
+@media(max-width:767px){.forecast-status{flex-wrap:wrap}.forecast-status .btn{margin-left:32px}.forecast-status>div{flex-basis:calc(100% - 36px)}.forecast-views button{font-size:12px;gap:4px;padding:9px 4px}.forecast-views button svg{width:15px;flex-shrink:0}.forecast-summary.metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.forecast-summary .estimate-main{grid-column:1/-1}.forecast-eval-preview{grid-template-columns:1fr;gap:14px;padding:16px!important}.forecast-eval-metrics{grid-template-columns:1fr;gap:8px;margin:0 16px 12px}.forecast-view-content .disclaimer,.forecast-note,.forecast-help{margin-left:16px;margin-right:16px}.forecast-daily .data-table td,.forecast-daily .data-table th{padding-left:12px;padding-right:12px}.forecast-daily .panel-head{gap:12px}.daily-total{text-align:left}.forecast-pagination{padding:12px 16px}}
+@media(max-width:360px){.forecast-views button{flex-direction:column;gap:4px}.forecast-summary .metric-card{padding:12px}.forecast-summary .metric-card strong{font-size:20px}.forecast-summary .estimate-main strong{font-size:28px}.forecast-status .btn{margin-left:0;width:100%}}
+.forecast-chart-tooltip{padding:10px 14px;display:grid;gap:4px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:12px}
+.forecast-chart-tooltip span{color:var(--muted)}

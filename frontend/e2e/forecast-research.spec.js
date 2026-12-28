@@ -18,10 +18,10 @@ test('Simulasi penelitian, interpretasi harian dan reset',async({page,request},i
  await page.getByLabel('Pilih produk').click();
  await page.getByRole('option',{name:/Botol minum/}).click();
  await page.getByRole('button',{name:'Latih & Prediksi'}).click();
- await expect(page.getByText('Analisis model dan penjelasan prediksi',{exact:true})).toBeVisible({timeout:60000});
- await page.getByText('Analisis model dan penjelasan prediksi',{exact:true}).click();
- await expect(page.getByText('Mengapa prediksi ini muncul?')).toBeVisible();
+ await expect(page.getByRole('button',{name:'Evaluasi model',exact:true})).toBeVisible({timeout:60000});
  await expect(page.getByText('Stok asumsi',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Evaluasi model',exact:true}).click();
+ await expect(page.getByText('Mengapa prediksi ini muncul?')).toBeVisible();
  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  const date=page.getByLabel('Tanggal interpretasi');
  await date.click();
