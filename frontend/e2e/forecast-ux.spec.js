@@ -23,6 +23,16 @@ test('saved forecast, clear horizon, daily pagination and technical details',asy
  await expect(page.getByText('Versi sebelumnya',{exact:true}).first()).toBeVisible();
  await expect(page.getByText('Data simulasi',{exact:true})).toBeVisible();
  await expect(page.getByRole('heading',{name:'Tren penjualan'})).toBeVisible();
+ const ticks=page.locator('.forecast-date-tick');
+ await expect(ticks.first()).toContainText('27 Nov');
+ await expect(ticks.first()).toContainText('2026');
+ await expect(ticks.last()).toContainText('25 Jan');
+ await expect.poll(async()=>(await ticks.allTextContents()).some(t=>t.includes('2027'))).toBe(true);
+ await expect.poll(()=>ticks.evaluateAll(labels=>{
+  const bounds=document.querySelector('.forecast-chart-panel .chart-area').getBoundingClientRect();
+  const rects=labels.map(el=>el.getBoundingClientRect());
+  return rects.length>=2&&rects.length<=10&&rects.every((r,i)=>r.left>=bounds.left-1&&r.right<=bounds.right+1&&(!i||rects[i-1].right+4<=r.left));
+ })).toBe(true);
  await expect(page.getByRole('heading',{name:'Evaluasi prediksi 30 hari'})).toHaveCount(0);
  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  await page.screenshot({path:info.outputPath('summary.png'),fullPage:true,animations:'disabled'});

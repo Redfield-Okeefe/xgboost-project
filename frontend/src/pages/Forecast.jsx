@@ -66,7 +66,13 @@ export default function Forecast(){
 
 const estimate=n=>Number.isFinite(Number(n))&&n!=null?Number(n).toLocaleString('id-ID',{maximumFractionDigits:2,minimumFractionDigits:0}):'—';
 const views=[['summary','Ringkasan',ChartNoAxesCombined],['daily','Prediksi harian',CalendarDays],['evaluation','Evaluasi model',ClipboardList]];
+const axisDateFormat=new Intl.DateTimeFormat('id-ID',{day:'numeric',month:'short',timeZone:'UTC'});
+function ForecastDateTick({x,y,payload,yearTicks}){
+ const date=payload.value;
+ return <text className="forecast-date-tick" x={x} y={y} textAnchor="middle" fill="var(--muted)" fontSize={11}><tspan x={x} dy="0.8em">{axisDateFormat.format(new Date(date+'T00:00:00Z'))}</tspan>{yearTicks.has(date)&&<tspan x={x} dy="1.3em" fontSize={10}>{date.slice(0,4)}</tspan>}</text>;
+}
 function ForecastResult({result,selected,horizon,activeView,onView,onTrain}){
+ const [chartWidth,setChartWidth]=useState(0);
  const predictions=result.predictions, history=result.history||[], backtest=result.metrics?.horizonBacktest;
  const total=predictions.reduce((sum,x)=>sum+Number(x.quantity),0);
  const average=total/predictions.length;
@@ -80,6 +86,10 @@ function ForecastResult({result,selected,horizon,activeView,onView,onTrain}){
  const synthetic=!!result.simulation||/sintetis|simulasi|synthetic/i.test(result.dataSource||'')||(!result.dataSource&&!!selected?.isDemo);
  const period=shortDate(predictions[0].date)+' – '+shortDate(predictions.at(-1).date);
  const chart=[...history.map(x=>({date:x.date,actual:x.quantity,forecast:null})),...predictions.map(x=>({date:x.date,actual:null,forecast:x.quantity}))];
+ // Keep the beginning and end of the series visible without crowding small screens.
+ const tickCount=Math.min(chart.length,Math.max(2,Math.min(10,Math.floor((chartWidth-70)/80)+1)));
+ const tickDates=Array.from({length:tickCount},(_,i)=>chart[Math.round(i*(chart.length-1)/Math.max(1,tickCount-1))].date);
+ const yearTicks=new Set(tickDates.filter((date,i)=>i===0||date.slice(0,4)!==tickDates[i-1].slice(0,4)));
  const firstForecast=history.length;
  if(firstForecast>0)chart[firstForecast-1].forecast=chart[firstForecast-1].actual;
  return <div className="forecast-results">
@@ -93,7 +103,7 @@ function ForecastResult({result,selected,horizon,activeView,onView,onTrain}){
     <div className="metric-card"><span>Dibanding periode sebelumnya</span><strong className={change==null||change===0?'':change>0?'trend-positive':'trend-negative'}>{change==null?'—':(change>0?'+':'')+metric(change,'%')}</strong><small>{change==null?'Belum ada pembanding setara':(change<0?'Turun':change>0?'Naik':'Tetap')+' dari '+estimate(pastTotal)+' unit pada '+result.horizon+' hari terakhir'}</small></div>
    </div>
    <section className="panel forecast-chart-panel"><div className="panel-head"><div><h2>Tren penjualan</h2><p>Jumlah unit per hari · historis dan perkiraan mendatang</p></div><div className="chart-legend"><span><i style={{background:'#5E79C9'}}/>Historis</span><span><i className="forecast-dash"/>Prediksi</span></div></div>
-    <div className="chart-area"><ResponsiveContainer width="100%" height={260}><LineChart data={chart} margin={{top:12,right:12,left:-15,bottom:0}}><CartesianGrid stroke="var(--chart-grid)" vertical={false} strokeDasharray="3 4"/><XAxis dataKey="date" tickFormatter={v=>v.slice(8)+'/'+v.slice(5,7)} minTickGap={28} tick={{fill:'var(--muted)',fontSize:11}} axisLine={false} tickLine={false}/><YAxis tick={{fill:'var(--muted)',fontSize:11}} axisLine={false} tickLine={false}/><Tooltip content={<ForecastTooltip/>}/><Line isAnimationActive={false} dataKey="actual" name="actual" stroke="#5E79C9" strokeWidth={2.5} dot={false}/><Line isAnimationActive={false} dataKey="forecast" name="forecast" stroke="var(--brand)" strokeWidth={2.5} strokeDasharray="6 4" dot={false}/></LineChart></ResponsiveContainer></div>
+    <div className="chart-area"><ResponsiveContainer width="100%" height={280} onResize={width=>setChartWidth(width)}><LineChart data={chart} margin={{top:12,right:12,left:-15,bottom:4}}><CartesianGrid stroke="var(--chart-grid)" vertical={false} strokeDasharray="3 4"/><XAxis dataKey="date" ticks={tickDates} interval={0} height={43} tickMargin={7} padding={{left:14,right:16}} tick={<ForecastDateTick yearTicks={yearTicks}/>} axisLine={false} tickLine={false}/><YAxis tick={{fill:'var(--muted)',fontSize:11}} axisLine={false} tickLine={false}/><Tooltip content={<ForecastTooltip/>}/><Line isAnimationActive={false} dataKey="actual" name="actual" stroke="#5E79C9" strokeWidth={2.5} dot={false}/><Line isAnimationActive={false} dataKey="forecast" name="forecast" stroke="var(--brand)" strokeWidth={2.5} strokeDasharray="6 4" dot={false}/></LineChart></ResponsiveContainer></div>
    </section>
    <InventoryEstimate result={result} product={selected}/>
    <section className="panel forecast-eval-preview"><div className="metric-card"><span>MAE satu langkah</span><strong>{result.metrics?.mae==null?'—':Number(result.metrics.mae).toFixed(2)}</strong><small>Rata-rata selisih dari penjualan pada {int(result.metrics?.testCount)} hari uji (unit/hari)</small></div><div><h2>Seberapa dekat perkiraannya?</h2><p>{backtest?.available?'Lihat hasil pengujian untuk periode '+result.horizon+' hari dan perbandingan dengan pola penjualan sebelumnya.':'Evaluasi '+result.horizon+' hari belum tersedia. Galat satu hari tidak sama dengan akurasi seluruh periode.'}</p><button className="btn btn-outline" type="button" onClick={()=>onView('evaluation')}>Lihat evaluasi <ArrowRight size={16}/></button></div></section>
